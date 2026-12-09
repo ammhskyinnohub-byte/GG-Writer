@@ -1,0 +1,715 @@
+import express from 'express';
+import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI, Type } from '@google/genai';
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+app.use(express.json({ limit: '18mb' }));
+
+function getAiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is not configured in environment secrets.');
+  }
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+function isTransientHighDemandError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  return (
+    msg.includes('503') ||
+    msg.includes('UNAVAILABLE') ||
+    msg.toLowerCase().includes('high demand') ||
+    msg.toLowerCase().includes('overloaded') ||
+    msg.includes('429') ||
+    msg.includes('RESOURCE_EXHAUSTED')
+  );
+}
+
+function formatGeminiError(error: unknown, fallbackMessage: string): string {
+  const raw = error instanceof Error ? error.message : String(error || fallbackMessage);
+  if (raw.includes('503') || raw.includes('UNAVAILABLE') || raw.toLowerCase().includes('high demand')) {
+    return 'AI Model တွင် ယခုအချိန် အသုံးပြုသူ များပြားနေပါသဖြင့် (High Demand) ခေတ္တစောင့်ပြီး ထပ်မံနှိပ်ကြည့်ပေးပါခင်ဗျာ။';
+  }
+  if (raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED')) {
+    return 'AI အသုံးပြုမှု Limit ယာယီပြည့်သွားပါသဖြင့် ခေတ္တစောင့်ပြီး ထပ်မံကြိုးစားကြည့်ပါ (သို့မဟုတ်) Settings > Secrets တွင် API Key Quota ကို စစ်ဆေးပါ။';
+  }
+  if (raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID') || raw.includes('403')) {
+    return 'Gemini API Key အတည်ပြုမှု မအောင်မြင်ပါ။ Settings > Secrets တွင် GEMINI_API_KEY ကို စစ်ဆေးပေးပါ။';
+  }
+  return raw || fallbackMessage;
+}
+
+async function generateContentWithRetry(
+  ai: GoogleGenAI,
+  params: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>
+) {
+  const primaryDelays = [700, 1600];
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= primaryDelays.length; attempt++) {
+    try {
+      return await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        ...params,
+      });
+    } catch (error) {
+      lastError = error;
+      if (!isTransientHighDemandError(error)) {
+        throw error;
+      }
+      if (attempt < primaryDelays.length) {
+        await new Promise((resolve) => setTimeout(resolve, primaryDelays[attempt]));
+      }
+    }
+  }
+
+  // Fallback to gemini-3.1-flash-lite during temporary 503 high-demand spikes
+  try {
+    return await ai.models.generateContent({
+      model: 'gemini-3.1-flash-lite',
+      ...params,
+    });
+  } catch (fallbackError) {
+    throw fallbackError || lastError;
+  }
+}
+
+interface BrandProfilePayload {
+  brandName?: string;
+  industry?: string;
+  brandStory?: string;
+  targetAudience?: string;
+  productsAndUsp?: string;
+  pricingAndOffers?: string;
+  contactAndCta?: string;
+  voiceGuidelines?: string;
+  defaultHashtags?: string[];
+}
+
+interface BrandSourcePayload {
+  sourceType?: string;
+  title?: string;
+  sourceUrl?: string;
+  fileName?: string;
+  extractedContent?: string;
+}
+
+function buildBrandContextBlock(
+  brand?: BrandProfilePayload | null,
+  sources?: BrandSourcePayload[] | null
+): string {
+  const hasSources = Array.isArray(sources) && sources.length > 0;
+  if ((!brand || !brand.brandName) && !hasSources) {
+    return 'No saved Brand Profile selected. Write general creative Myanmar copy focused purely on the user topic.';
+  }
+
+  const lines: string[] = [];
+
+  if (brand && brand.brandName) {
+    lines.push('[SAVED BRAND KNOWLEDGE BASE — USE THIS ACCURATELY & NATURALLY]');
+    lines.push(`- Brand / Page Name: ${brand.brandName}`);
+    if (brand.industry) lines.push(`- Industry / Category: ${brand.industry}`);
+    if (brand.brandStory) lines.push(`- Brand Story & Mission: ${brand.brandStory}`);
+    if (brand.targetAudience) lines.push(`- Target Audience: ${brand.targetAudience}`);
+    if (brand.productsAndUsp) {
+      lines.push(`- Products / Services & Key Selling Points (USP): ${brand.productsAndUsp}`);
+    }
+    if (brand.pricingAndOffers) {
+      lines.push(`- Pricing / Promotions / Special Offers: ${brand.pricingAndOffers}`);
+    }
+    if (brand.contactAndCta) {
+      lines.push(`- Contact Details & Preferred CTA: ${brand.contactAndCta}`);
+    }
+    if (brand.voiceGuidelines) {
+      lines.push(`- Brand Voice Guidelines (Do's & Don'ts): ${brand.voiceGuidelines}`);
+    }
+    if (Array.isArray(brand.defaultHashtags) && brand.defaultHashtags.length > 0) {
+      lines.push(`- Saved Brand Hashtags: ${brand.defaultHashtags.join(' ')}`);
+    }
+  }
+
+  if (hasSources) {
+    lines.push('');
+    lines.push('[ATTACHED BRAND DOCUMENTS, IMAGES & LINKS FROM FIREBASE — GROUND FACTS IN THESE TOO]');
+    for (const src of sources.slice(0, 12)) {
+      const origin = src.fileName || src.sourceUrl || src.sourceType || 'Source';
+      const content = (src.extractedContent || '').slice(0, 4000);
+      if (!content) continue;
+      lines.push(`--- Source: ${src.title || origin} (${src.sourceType || 'document'}) ---`);
+      lines.push(content);
+    }
+  }
+
+  return lines.join('\n');
+}
+
+function isSafePublicUrl(rawUrl: string): URL | null {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host.startsWith('127.') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('169.254.') ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function extractGoogleDocId(url: URL): string | null {
+  if (url.hostname.toLowerCase() !== 'docs.google.com') return null;
+  const match = url.pathname.match(/\/document\/d\/([a-zA-Z0-9_-]+)/);
+  return match ? match[1] : null;
+}
+
+function stripHtmlToText(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const EXTRACTED_SOURCE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    title: {
+      type: Type.STRING,
+      description: 'Concise descriptive title of this source (max 180 chars).',
+    },
+    summary: {
+      type: Type.STRING,
+      description: 'Concise 2-sentence Burmese summary of what brand information is contained here.',
+    },
+    extractedContent: {
+      type: Type.STRING,
+      description:
+        'Detailed, well-organized extracted brand knowledge (products, prices, offers, audience, brand story, contact info, key visual copy/details) preserved accurately in Myanmar/English.',
+    },
+    suggestedFields: {
+      type: Type.OBJECT,
+      description: 'Optional extracted fields that can pre-fill a Brand Profile form.',
+      properties: {
+        brandName: { type: Type.STRING },
+        industry: { type: Type.STRING },
+        brandStory: { type: Type.STRING },
+        targetAudience: { type: Type.STRING },
+        productsAndUsp: { type: Type.STRING },
+        pricingAndOffers: { type: Type.STRING },
+        contactAndCta: { type: Type.STRING },
+        voiceGuidelines: { type: Type.STRING },
+        defaultHashtags: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+        },
+      },
+    },
+  },
+  required: ['title', 'summary', 'extractedContent'],
+};
+
+const MYANMAR_WRITER_SYSTEM_INSTRUCTION = `You are an elite, award-winning Myanmar (Burmese) Creative Content Writer and Brand Copywriter.
+Your primary language of output is **natural, idiomatic, rhythmic Myanmar (Burmese Unicode)**.
+
+CORE MYANMAR COPYWRITING CRAFT RULES:
+1. NEVER write stiff, literal, Google-Translate-sounding Burmese (e.g., avoid awkward passive structures like "သင့်အတွက် ကျွန်ုပ်တို့မှ..." when natural active spoken/literary Burmese flows better).
+2. Match Burmese linguistic register precisely to the requested Tone and Writing Style:
+   - Friendly/Playful social posts: warm spoken Myanmar particles (နော်, လေး, ဗျ, ရှင့်, မဟုတ်လား, တကယ်ပါပဲ) without overdoing slang unless requested.
+   - Professional/Luxury: dignified, crisp, modern editorial Myanmar prose with strong clarity and authority.
+   - Poetic/Storytelling: evocative sensory imagery, emotional rhythm, and relatable everyday Myanmar life moments.
+3. Ground every piece deeply in the **Saved Brand Knowledge Base** and any **Attached Brand Documents, Images & Links** when provided:
+   - Mention specific product benefits, real pricing/offers, and audience pain points naturally rather than dumping them as a robotic list.
+   - Respect any Brand Voice Guidelines (words to use or avoid).
+   - Never fabricate false discounts, phone numbers, or addresses not present in the Brand Profile or attached sources.
+4. Structure for high readability on mobile & social feeds:
+   - **Hook**: A scroll-stopping first 1–2 lines that spark curiosity, empathy, or surprise.
+   - **Body**: Clean paragraph spacing, rhythmic pacing, and scannable bullet points (using tasteful Unicode bullets like • or — or clean spacing) when appropriate for the format.
+   - **CTA**: Clear, inviting next step in Burmese (weaving in the brand's contact details if requested).
+   - **Hashtags**: Clean \`#\` tags without spaces inside each tag.
+5. Respect the target Length strictly:
+   - \`short\`: ~70–130 Myanmar words / concise punchy caption (3–5 short lines).
+   - \`medium\`: ~170–280 Myanmar words / well-paced engaging post (3–5 paragraphs).
+   - \`long\`: ~380–650+ Myanmar words / rich storytelling, in-depth article, or full persuasive sales copy.`;
+
+const CONTENT_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    title: {
+      type: Type.STRING,
+      description: 'A short, punchy Burmese title summarizing this content piece (strictly 3-8 words, under 60 characters).',
+    },
+    designHeadline: {
+      type: Type.STRING,
+      description:
+        'An ultra-short, bold, high-impact Burmese poster/graphic design headline (strictly 2-5 words, under 35 characters) ready to place directly onto a social media image or banner.',
+    },
+    hook: {
+      type: Type.STRING,
+      description: 'Scroll-stopping opening hook line(s) in natural Myanmar.',
+    },
+    body: {
+      type: Type.STRING,
+      description: 'The main creative Myanmar content body (excluding the hook and closing CTA, well formatted with line breaks).',
+    },
+    cta: {
+      type: Type.STRING,
+      description: 'Closing Call-To-Action in natural Myanmar, weaving in brand contact details when available.',
+    },
+    hashtags: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+      description: 'List of hashtags starting with #.',
+    },
+    writerNote: {
+      type: Type.STRING,
+      description: 'A brief 1-sentence Burmese editorial note explaining the creative angle used.',
+    },
+  },
+  required: ['title', 'designHeadline', 'hook', 'body', 'cta', 'hashtags', 'writerNote'],
+};
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true });
+});
+
+app.post('/api/brand/extract-source', async (req, res) => {
+  try {
+    const { sourceType, fileName = '', mimeType = '', base64Data = '', url = '' } = req.body ?? {};
+
+    if (!['pdf', 'image', 'google_doc', 'website'].includes(sourceType)) {
+      res.status(400).json({ error: 'မမှန်ကန်သော Source အမျိုးအစား ဖြစ်နေပါသည်။' });
+      return;
+    }
+
+    const ai = getAiClient();
+
+    if (sourceType === 'pdf' || sourceType === 'image') {
+      const allowedMimes =
+        sourceType === 'pdf' ? ['application/pdf'] : ['image/png', 'image/jpeg'];
+      const normalizedMime = mimeType === 'image/jpg' ? 'image/jpeg' : mimeType;
+
+      if (!allowedMimes.includes(normalizedMime)) {
+        res.status(400).json({
+          error:
+            sourceType === 'pdf'
+              ? 'PDF (.pdf) ဖိုင်သာ တင်သွင်းနိုင်ပါသည်။'
+              : 'PNG သို့မဟုတ် JPEG (.png, .jpg, .jpeg) ပုံများသာ တင်သွင်းနိုင်ပါသည်။',
+        });
+        return;
+      }
+
+      if (typeof base64Data !== 'string' || !base64Data.trim()) {
+        res.status(400).json({ error: 'ဖိုင်ဒေတာ မတွေ့ရှိပါ။' });
+        return;
+      }
+
+      if (base64Data.length > 14_500_000) {
+        res.status(400).json({ error: 'ဖိုင်အရွယ်အစား 10MB ထက် မကျော်လွန်ရပါ။' });
+        return;
+      }
+
+      const instructionPrompt =
+        sourceType === 'pdf'
+          ? `Analyze this brand PDF document ("${fileName || 'brand-document.pdf'}"). Extract ALL useful brand facts, company story, target customers, products/services, unique selling points, pricing/promotions, contact details, tone of voice, and key selling points accurately in their original Myanmar/English wording. Keep extractedContent thorough (up to 12,000 characters) and summarize concisely in Burmese.`
+          : `Analyze this brand image ("${fileName || 'brand-image'}") thoroughly. Read EVERY visible text (both Myanmar and English—product names, prices, promotions, phone numbers, addresses, taglines, ingredients/benefits) and describe key visual brand cues/mood. Organize all extracted facts cleanly into extractedContent and summarize concisely in Burmese.`;
+
+      const response = await generateContentWithRetry(ai, {
+        contents: {
+          parts: [
+            {
+              inlineData: {
+                mimeType: normalizedMime,
+                data: base64Data,
+              },
+            },
+            { text: instructionPrompt },
+          ],
+        },
+        config: {
+          systemInstruction:
+            'You are a Brand Knowledge Analyst for a Myanmar Content Studio. Extract accurate, structured brand facts without inventing numbers or claims not present in the source.',
+          responseMimeType: 'application/json',
+          responseSchema: EXTRACTED_SOURCE_SCHEMA,
+        },
+      });
+
+      const rawText = (response.text ?? '').trim();
+      if (!rawText) {
+        throw new Error('ဖိုင်မှ အချက်အလက် ထုတ်ယူ၍ မရပါ။');
+      }
+      res.json(JSON.parse(rawText));
+      return;
+    }
+
+    // Google Doc Link or Website Link
+    const parsedUrl = isSafePublicUrl(url);
+    if (!parsedUrl) {
+      res.status(400).json({ error: 'http:// သို့မဟုတ် https:// ပါဝင်သော Link အမှန်ကို ထည့်သွင်းပေးပါ။' });
+      return;
+    }
+
+    let rawSourceText = '';
+    const docId = extractGoogleDocId(parsedUrl);
+
+    if (sourceType === 'google_doc' && docId) {
+      try {
+        const exportRes = await fetch(`https://docs.google.com/document/d/${docId}/export?format=txt`, {
+          signal: AbortSignal.timeout(10000),
+        });
+        if (exportRes.ok) {
+          const textBody = await exportRes.text();
+          if (textBody && !textBody.trim().startsWith('<!DOCTYPE html') && !textBody.includes('accounts.google.com')) {
+            rawSourceText = textBody.slice(0, 28000);
+          }
+        }
+      } catch {
+        // Fall through to urlContext / error handling
+      }
+    }
+
+    if (!rawSourceText) {
+      // Use Gemini urlContext tool to fetch and read the link content
+      try {
+        const urlReadResponse = await generateContentWithRetry(ai, {
+          contents: `Read the full content at this URL and transcribe/extract all brand information, company details, products, services, prices, promotions, target audience, and contact info verbatim without adding outside facts: ${parsedUrl.toString()}`,
+          config: {
+            tools: [{ urlContext: {} }],
+          },
+        });
+        const fetchedText = (urlReadResponse.text ?? '').trim();
+        if (fetchedText && fetchedText.length > 40) {
+          rawSourceText = fetchedText.slice(0, 28000);
+        }
+      } catch {
+        // Fallback to direct HTTP fetch below
+      }
+    }
+
+    if (!rawSourceText && sourceType === 'website') {
+      try {
+        const pageRes = await fetch(parsedUrl.toString(), {
+          signal: AbortSignal.timeout(10000),
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; KalaungStudio/1.0)' },
+        });
+        if (pageRes.ok) {
+          const html = await pageRes.text();
+          const stripped = stripHtmlToText(html);
+          if (stripped.length > 40) {
+            rawSourceText = stripped.slice(0, 28000);
+          }
+        }
+      } catch {
+        // Ignore fetch errors and report cleanly below
+      }
+    }
+
+    if (!rawSourceText || rawSourceText.length < 25) {
+      res.status(400).json({
+        error:
+          sourceType === 'google_doc'
+            ? 'Google Doc ကို ဖတ်ရှု၍ မရပါ။ Google Doc Share settings တွင် "Anyone with the link" ဖွင့်ထားကြောင်း စစ်ဆေးပါ (သို့မဟုတ်) PDF အဖြစ် Download လုပ်ပြီး တင်သွင်းနိုင်ပါသည်။'
+            : 'Website Link မှ အချက်အလက် ဖတ်ရှု၍ မရပါ။ Link မှန်ကန်ပြီး Public ဝင်ကြည့်နိုင်သော စာမျက်နှာဖြစ်ကြောင်း စစ်ဆေးပါ။',
+      });
+      return;
+    }
+
+    try {
+      const structuredResponse = await generateContentWithRetry(ai, {
+        contents: `URL: ${parsedUrl.toString()}
+
+[RETRIEVED SOURCE TEXT]
+${rawSourceText}
+
+Organize all accurate brand knowledge from this retrieved text into the JSON schema (keep extractedContent comprehensive up to 12,000 chars, summarize in Burmese, and populate suggestedFields where clear).`,
+        config: {
+          systemInstruction:
+            'You are a Brand Knowledge Analyst for a Myanmar Content Studio. Structure only verified facts present in the retrieved text.',
+          responseMimeType: 'application/json',
+          responseSchema: EXTRACTED_SOURCE_SCHEMA,
+        },
+      });
+
+      const structuredText = (structuredResponse.text ?? '').trim();
+      if (!structuredText) {
+        throw new Error('Link မှ အချက်အလက် စုစည်း၍ မရပါ။');
+      }
+      res.json(JSON.parse(structuredText));
+    } catch (structuredErr) {
+      if (isTransientHighDemandError(structuredErr) && rawSourceText.trim().length > 0) {
+        const firstLine = rawSourceText.split(/\r?\n/).find((l) => l.trim().length > 0)?.trim() || '';
+        res.json({
+          title: (firstLine || parsedUrl.hostname).slice(0, 160),
+          summary:
+            sourceType === 'google_doc'
+              ? 'Google Doc မှ စာသားအချက်အလက်များကို တိုက်ရိုက်ဖတ်ရှု သိမ်းဆည်းထားပါသည်။'
+              : 'Website မှ စာသားအချက်အလက်များကို တိုက်ရိုက်ဖတ်ရှု သိမ်းဆည်းထားပါသည်။',
+          extractedContent: rawSourceText.trim().slice(0, 14500),
+        });
+        return;
+      }
+      throw structuredErr;
+    }
+  } catch (error) {
+    console.error('Error in /api/brand/extract-source:', error);
+    res.status(500).json({ error: formatGeminiError(error, 'Brand source extraction failed.') });
+  }
+});
+
+app.post('/api/content/generate', async (req, res) => {
+  try {
+    const {
+      brandProfile,
+      brandSources = [],
+      platform = 'Facebook Post',
+      writingStyle = 'Storytelling',
+      tone = 'Friendly & Warm',
+      topic,
+      extraBrief = '',
+      length = 'medium',
+      hashtags = [],
+      autoGenerateHashtags = true,
+      includeContactCta = true,
+    } = req.body ?? {};
+
+    if (!topic || typeof topic !== 'string' || !topic.trim()) {
+      res.status(400).json({ error: 'အကြောင်းအရာ (Topic) ကို ထည့်သွင်းပေးပါ။' });
+      return;
+    }
+
+    const ai = getAiClient();
+    const brandBlock = buildBrandContextBlock(brandProfile, brandSources);
+    const cleanUserHashtags = Array.isArray(hashtags)
+      ? hashtags
+          .filter((h): h is string => typeof h === 'string' && h.trim().length > 0)
+          .map((h) => (h.trim().startsWith('#') ? h.trim() : `#${h.trim()}`))
+      : [];
+
+    const prompt = `${brandBlock}
+
+[CONTENT BRIEF]
+- Platform / Format: ${platform}
+- Topic / Main Subject (အကြောင်းအရာ): ${topic.trim()}
+- Extra Angle / Today's Specific Notes: ${extraBrief.trim() || 'None'}
+- Writing Style (ရေးသားဟန်): ${writingStyle}
+- Tone of Voice (လေသံ): ${tone}
+- Target Length (စာအရှည်): ${length}
+- Include Brand Contact Details in CTA: ${includeContactCta ? 'Yes, if provided in Brand Knowledge Base' : 'No, keep CTA general'}
+- User-Selected Hashtags: ${cleanUserHashtags.length > 0 ? cleanUserHashtags.join(' ') : 'None specified'}
+- Auto-Suggest Relevant Hashtags: ${autoGenerateHashtags ? 'Yes — include user-selected hashtags plus 3 to 6 relevant Myanmar/English #hashtags' : 'No — strictly use only the user-selected hashtags'}
+
+Write an original, high-craft Myanmar creative content piece fulfilling every requirement above.`;
+
+    const response = await generateContentWithRetry(ai, {
+      contents: prompt,
+      config: {
+        systemInstruction: MYANMAR_WRITER_SYSTEM_INSTRUCTION,
+        responseMimeType: 'application/json',
+        responseSchema: CONTENT_RESPONSE_SCHEMA,
+      },
+    });
+
+    const rawText = (response.text ?? '').trim();
+    if (!rawText) {
+      throw new Error('Model returned an empty response.');
+    }
+
+    const parsed = JSON.parse(rawText);
+    res.json(parsed);
+  } catch (error) {
+    console.error('Error in /api/content/generate:', error);
+    res.status(500).json({ error: formatGeminiError(error, 'Content generation failed.') });
+  }
+});
+
+app.post('/api/content/refine', async (req, res) => {
+  try {
+    const {
+      brandProfile,
+      brandSources = [],
+      currentDraft,
+      refineAction = 'more_creative',
+      customInstruction = '',
+      writingStyle = 'Storytelling',
+      tone = 'Friendly & Warm',
+      length = 'medium',
+    } = req.body ?? {};
+
+    if (!currentDraft || typeof currentDraft.body !== 'string') {
+      res.status(400).json({ error: 'ပြန်လည်ပြင်ဆင်မည့် Content မရှိသေးပါ။' });
+      return;
+    }
+
+    const actionDescriptions: Record<string, string> = {
+      stronger_hook: 'Rewrite the Hook to be dramatically more scroll-stopping and emotionally intriguing while keeping the brand facts accurate.',
+      shorter: 'Tighten and condense the content into a crisp, punchy short-form Myanmar post without losing key Brand USPs.',
+      more_creative: 'Reimagine the creative angle with fresher Burmese imagery, storytelling flair, and stronger rhythm.',
+      harder_sales: 'Sharpen the persuasion and urgency (AIDA / conversion focus) so readers want to inquire or buy immediately.',
+      softer_warm: 'Make the Burmese tone warmer, more conversational, empathetic, and community-oriented.',
+      custom: customInstruction.trim() || 'Improve clarity, flow, and emotional resonance in natural Burmese.',
+    };
+
+    const ai = getAiClient();
+    const brandBlock = buildBrandContextBlock(brandProfile, brandSources);
+
+    const prompt = `${brandBlock}
+
+[EXISTING DRAFT TO REFINE]
+Title: ${currentDraft.title || ''}
+Hook: ${currentDraft.hook || ''}
+Body: ${currentDraft.body || ''}
+CTA: ${currentDraft.cta || ''}
+Hashtags: ${Array.isArray(currentDraft.hashtags) ? currentDraft.hashtags.join(' ') : ''}
+
+[REFINEMENT INSTRUCTION]
+- Goal: ${actionDescriptions[refineAction] || actionDescriptions.more_creative}
+- Writing Style: ${writingStyle}
+- Tone: ${tone}
+- Length: ${length}
+${customInstruction.trim() ? `- Custom User Request: ${customInstruction.trim()}` : ''}
+
+Produce the improved Myanmar content version keeping saved Brand data accurate.`;
+
+    const response = await generateContentWithRetry(ai, {
+      contents: prompt,
+      config: {
+        systemInstruction: MYANMAR_WRITER_SYSTEM_INSTRUCTION,
+        responseMimeType: 'application/json',
+        responseSchema: CONTENT_RESPONSE_SCHEMA,
+      },
+    });
+
+    const rawText = (response.text ?? '').trim();
+    if (!rawText) {
+      throw new Error('Model returned an empty response.');
+    }
+
+    const parsed = JSON.parse(rawText);
+    res.json(parsed);
+  } catch (error) {
+    console.error('Error in /api/content/refine:', error);
+    res.status(500).json({ error: formatGeminiError(error, 'Content refinement failed.') });
+  }
+});
+
+app.post('/api/brand/suggest-topics', async (req, res) => {
+  try {
+    const { brandProfile, brandSources = [] } = req.body ?? {};
+    const ai = getAiClient();
+    const brandBlock = buildBrandContextBlock(brandProfile, brandSources);
+
+    const response = await generateContentWithRetry(ai, {
+      contents: `${brandBlock}
+
+Based on this saved Brand Knowledge Base and attached Brand Sources, suggest 5 sharp, memorable, high-converting Myanmar content topic ideas.
+
+STRICT BREVITY RULES (CRITICAL):
+- \`topic\`: MUST be concise, punchy, and direct (3 to 8 Burmese words, strictly under 55 characters). Do NOT write long sentences or full explanations in \`topic\`.
+- \`visualHeadline\`: MUST be an ultra-short, bold poster/graphic design headline (2 to 5 Burmese words, strictly under 35 characters) that a graphic designer can place directly on a social media image/banner (e.g., "သဘာဝအတိုင်း ကြည်လင်စေမယ့်", "တစ်ခါသုံးရုံနဲ့ သိသာမှု", "Weekend အထူးလျှော့ဈေး").
+- \`angle\`: Keep to 1 very short Burmese phrase (under 70 characters) explaining the core appeal.
+- \`recommendedStyle\`: Choose one of: Storytelling, AIDA Sales, Educational, Short & Punchy, Brand Authority, Trendy & Playful.`,
+      config: {
+        systemInstruction:
+          'You are a senior Myanmar social media strategist and graphic copywriter. Return punchy, concise, high-impact Burmese topics and ultra-short poster headlines tailored to the brand.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            ideas: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  topic: {
+                    type: Type.STRING,
+                    description: 'Concise, punchy Myanmar topic title (3-8 words, under 55 chars, NO long sentences).',
+                  },
+                  visualHeadline: {
+                    type: Type.STRING,
+                    description: 'Ultra-short poster/graphic design headline text (2-5 Burmese words, under 35 chars) for putting inside an image.',
+                  },
+                  angle: {
+                    type: Type.STRING,
+                    description: 'Brief 1-phrase creative angle in Burmese (under 70 chars).',
+                  },
+                  recommendedStyle: {
+                    type: Type.STRING,
+                    description: 'Recommended style name.',
+                  },
+                },
+                required: ['topic', 'visualHeadline', 'angle', 'recommendedStyle'],
+              },
+            },
+          },
+          required: ['ideas'],
+        },
+      },
+    });
+
+    const rawText = (response.text ?? '{"ideas":[]}').trim();
+    res.json(JSON.parse(rawText));
+  } catch (error) {
+    console.error('Error in /api/brand/suggest-topics:', error);
+    res.status(500).json({ error: formatGeminiError(error, 'Topic suggestion failed.') });
+  }
+});
+
+async function startServer() {
+  const port = Number(process.env.PORT) || 3000;
+
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer } = await import('vite');
+    const vite = await createServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.resolve(__dirname, 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`Kalaung Studio server running on http://0.0.0.0:${port}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

@@ -1,0 +1,300 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBrandProfileOwner(profileId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/brandProfiles/$(profileId))
+        && get(/databases/$(database)/documents/brandProfiles/$(profileId)).data.ownerId == request.auth.uid;
+    }
+
+    // Entity Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBrandProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'brandName', 'industry', 'brandStory', 'targetAudience',
+          'productsAndUsp', 'pricingAndOffers', 'contactAndCta', 'voiceGuidelines',
+          'defaultHashtags', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'brandName', 'industry', 'brandStory', 'targetAudience',
+          'productsAndUsp', 'pricingAndOffers', 'contactAndCta', 'voiceGuidelines',
+          'defaultHashtags', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.brandName is string
+        && data.brandName.size() >= 1
+        && data.brandName.size() <= 120
+        && data.industry is string
+        && data.industry.size() <= 100
+        && data.brandStory is string
+        && data.brandStory.size() <= 3000
+        && data.targetAudience is string
+        && data.targetAudience.size() <= 1000
+        && data.productsAndUsp is string
+        && data.productsAndUsp.size() <= 4000
+        && data.pricingAndOffers is string
+        && data.pricingAndOffers.size() <= 2000
+        && data.contactAndCta is string
+        && data.contactAndCta.size() <= 1000
+        && data.voiceGuidelines is string
+        && data.voiceGuidelines.size() <= 1500
+        && data.defaultHashtags is list
+        && data.defaultHashtags.size() <= 20
+        && (data.defaultHashtags.size() == 0 || (data.defaultHashtags[0] is string && data.defaultHashtags[0].size() <= 60))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBrandSource(data, profileId) {
+      return data.keys().hasAll([
+          'ownerId', 'brandProfileId', 'sourceType', 'title', 'sourceUrl',
+          'fileName', 'mimeType', 'fileSizeBytes', 'summary', 'extractedContent',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'brandProfileId', 'sourceType', 'title', 'sourceUrl',
+          'fileName', 'mimeType', 'fileSizeBytes', 'summary', 'extractedContent',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.brandProfileId is string
+        && isValidId(data.brandProfileId)
+        && data.brandProfileId == profileId
+        && data.sourceType is string
+        && data.sourceType in ['pdf', 'image', 'google_doc', 'website']
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.sourceUrl is string
+        && data.sourceUrl.size() <= 2000
+        && data.fileName is string
+        && data.fileName.size() <= 255
+        && data.mimeType is string
+        && data.mimeType.size() <= 100
+        && data.fileSizeBytes is int
+        && data.fileSizeBytes >= 0
+        && data.fileSizeBytes <= 15728640
+        && data.summary is string
+        && data.summary.size() <= 1000
+        && data.extractedContent is string
+        && data.extractedContent.size() >= 1
+        && data.extractedContent.size() <= 15000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGeneratedContent(data) {
+      return data.keys().hasAll([
+          'ownerId', 'brandProfileId', 'brandNameSnapshot', 'title', 'topic',
+          'platform', 'writingStyle', 'tone', 'length', 'hashtags',
+          'hook', 'body', 'cta', 'isFavorite', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'brandProfileId', 'brandNameSnapshot', 'title', 'topic',
+          'platform', 'writingStyle', 'tone', 'length', 'hashtags',
+          'hook', 'body', 'cta', 'isFavorite', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.brandProfileId is string
+        && data.brandProfileId.size() <= 128
+        && (data.brandProfileId == '' || isValidId(data.brandProfileId))
+        && data.brandNameSnapshot is string
+        && data.brandNameSnapshot.size() <= 120
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.topic is string
+        && data.topic.size() <= 500
+        && data.platform is string
+        && data.platform.size() <= 60
+        && data.writingStyle is string
+        && data.writingStyle.size() <= 80
+        && data.tone is string
+        && data.tone.size() <= 80
+        && data.length is string
+        && data.length in ['short', 'medium', 'long']
+        && data.hashtags is list
+        && data.hashtags.size() <= 25
+        && (data.hashtags.size() == 0 || (data.hashtags[0] is string && data.hashtags[0].size() <= 60))
+        && data.hook is string
+        && data.hook.size() <= 600
+        && data.body is string
+        && data.body.size() >= 1
+        && data.body.size() <= 15000
+        && data.cta is string
+        && data.cta.size() <= 1000
+        && data.isFavorite is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Users Collection (PII strictly isolated per user)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Saved Brand Knowledge Profiles
+    match /brandProfiles/{profileId} {
+      allow get: if isValidId(profileId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(profileId)
+        && isValidBrandProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(profileId)
+        && existing().ownerId == request.auth.uid
+        && isValidBrandProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandName', 'industry', 'brandStory', 'targetAudience',
+          'productsAndUsp', 'pricingAndOffers', 'contactAndCta',
+          'voiceGuidelines', 'defaultHashtags', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser()
+        && isValidId(profileId)
+        && existing().ownerId == request.auth.uid;
+
+      // Attached Brand Knowledge Sources (PDF, PNG, JPEG, Google Doc, Website)
+      match /sources/{sourceId} {
+        allow get: if isValidId(profileId)
+          && isValidId(sourceId)
+          && isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && isBrandProfileOwner(profileId);
+        allow list: if isValidId(profileId)
+          && isSignedIn()
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(profileId)
+          && isValidId(sourceId)
+          && isValidBrandSource(incoming(), profileId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isBrandProfileOwner(profileId);
+        allow update: if isVerifiedUser()
+          && isValidId(profileId)
+          && isValidId(sourceId)
+          && existing().ownerId == request.auth.uid
+          && isValidBrandSource(incoming(), profileId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().brandProfileId == existing().brandProfileId
+          && incoming().sourceType == existing().sourceType
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'summary', 'extractedContent', 'updatedAt'
+          ])
+          && isBrandProfileOwner(profileId);
+        allow delete: if isVerifiedUser()
+          && isValidId(profileId)
+          && isValidId(sourceId)
+          && existing().ownerId == request.auth.uid
+          && isBrandProfileOwner(profileId);
+      }
+    }
+
+    // Saved Generated Content Library
+    match /generatedContents/{contentId} {
+      allow get: if isValidId(contentId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(contentId)
+        && isValidGeneratedContent(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().brandProfileId == '' ||
+          isBrandProfileOwner(incoming().brandProfileId)
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(contentId)
+        && existing().ownerId == request.auth.uid
+        && isValidGeneratedContent(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().brandProfileId == existing().brandProfileId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'hook', 'body', 'cta', 'hashtags', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(contentId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

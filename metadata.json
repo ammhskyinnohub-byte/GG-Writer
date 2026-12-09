@@ -1,0 +1,6 @@
+{
+  "name": "Kalaung Studio — Myanmar Content Writer",
+  "description": "Myanmar creative content writing studio with saved brand knowledge profiles, customizable writing style, tone, topic, length, and hashtag controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

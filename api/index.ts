@@ -276,12 +276,7 @@ const CONTENT_RESPONSE_SCHEMA = {
   properties: {
     title: {
       type: Type.STRING,
-      description: 'A short, punchy Burmese title summarizing this content piece (strictly 3-8 words, under 60 characters).',
-    },
-    designHeadline: {
-      type: Type.STRING,
-      description:
-        'An ultra-short, bold, high-impact Burmese poster/graphic design headline (strictly 2-5 words, under 35 characters) ready to place directly onto a social media image or banner.',
+      description: 'A short, descriptive Burmese title summarizing this content piece (under 80 characters).',
     },
     hook: {
       type: Type.STRING,
@@ -305,7 +300,7 @@ const CONTENT_RESPONSE_SCHEMA = {
       description: 'A brief 1-sentence Burmese editorial note explaining the creative angle used.',
     },
   },
-  required: ['title', 'designHeadline', 'hook', 'body', 'cta', 'hashtags', 'writerNote'],
+  required: ['title', 'hook', 'body', 'cta', 'hashtags', 'writerNote'],
 };
 
 app.get('/api/health', (_req, res) => {
@@ -638,16 +633,10 @@ app.post('/api/brand/suggest-topics', async (req, res) => {
     const response = await generateContentWithRetry(ai, {
       contents: `${brandBlock}
 
-Based on this saved Brand Knowledge Base and attached Brand Sources, suggest 5 sharp, memorable, high-converting Myanmar content topic ideas.
-
-STRICT BREVITY RULES (CRITICAL):
-- \`topic\`: MUST be concise, punchy, and direct (3 to 8 Burmese words, strictly under 55 characters). Do NOT write long sentences or full explanations in \`topic\`.
-- \`visualHeadline\`: MUST be an ultra-short, bold poster/graphic design headline (2 to 5 Burmese words, strictly under 35 characters) that a graphic designer can place directly on a social media image/banner (e.g., "သဘာဝအတိုင်း ကြည်လင်စေမယ့်", "တစ်ခါသုံးရုံနဲ့ သိသာမှု", "Weekend အထူးလျှော့ဈေး").
-- \`angle\`: Keep to 1 very short Burmese phrase (under 70 characters) explaining the core appeal.
-- \`recommendedStyle\`: Choose one of: Storytelling, AIDA Sales, Educational, Short & Punchy, Brand Authority, Trendy & Playful.`,
+Based on this saved Brand Knowledge Base and attached Brand Sources, suggest 5 specific, engaging, high-converting Myanmar content topic ideas (each with a short topic title and recommended writing style).`,
       config: {
         systemInstruction:
-          'You are a senior Myanmar social media strategist and graphic copywriter. Return punchy, concise, high-impact Burmese topics and ultra-short poster headlines tailored to the brand.',
+          'You are a senior Myanmar social media strategist. Return practical, creative topic ideas in natural Burmese tailored to the brand.',
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -657,24 +646,11 @@ STRICT BREVITY RULES (CRITICAL):
               items: {
                 type: Type.OBJECT,
                 properties: {
-                  topic: {
-                    type: Type.STRING,
-                    description: 'Concise, punchy Myanmar topic title (3-8 words, under 55 chars, NO long sentences).',
-                  },
-                  visualHeadline: {
-                    type: Type.STRING,
-                    description: 'Ultra-short poster/graphic design headline text (2-5 Burmese words, under 35 chars) for putting inside an image.',
-                  },
-                  angle: {
-                    type: Type.STRING,
-                    description: 'Brief 1-phrase creative angle in Burmese (under 70 chars).',
-                  },
-                  recommendedStyle: {
-                    type: Type.STRING,
-                    description: 'Recommended style name.',
-                  },
+                  topic: { type: Type.STRING, description: 'Specific Myanmar topic prompt ready to write about.' },
+                  angle: { type: Type.STRING, description: 'Short 1-line creative angle description in Burmese.' },
+                  recommendedStyle: { type: Type.STRING, description: 'Recommended style name.' },
                 },
-                required: ['topic', 'visualHeadline', 'angle', 'recommendedStyle'],
+                required: ['topic', 'angle', 'recommendedStyle'],
               },
             },
           },

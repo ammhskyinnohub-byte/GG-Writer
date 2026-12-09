@@ -1,16 +1,41 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlignLeft,
+  ArrowLeft,
   BookmarkCheck,
+  Building2,
   Check,
   Copy,
+  Database,
   Edit3,
   Eye,
+  Feather,
+  Film,
+  FileText,
+  Flame,
+  Hash,
+  Heart,
+  HelpCircle,
+  Instagram,
   Lightbulb,
+  Megaphone,
+  MessageCircle,
+  Minimize2,
   PenTool,
   Plus,
-  RefreshCw,
   Save,
+  Share2,
+  Shuffle,
+  Sliders,
+  SlidersHorizontal,
+  Smile,
+  TrendingUp,
+  Zap,
   X,
+  Briefcase,
+  Crown,
+  BookOpen,
+  Sun,
 } from 'lucide-react';
 import {
   CURATED_HASHTAG_PRESETS,
@@ -52,6 +77,61 @@ interface ContentStudioProps {
   onRequestSignIn: () => void;
 }
 
+function getPlatformIcon(id: string) {
+  switch (id) {
+    case 'Facebook Post':
+      return Share2;
+    case 'TikTok / Reels Script':
+      return Film;
+    case 'Instagram Caption':
+      return Instagram;
+    case 'Sales Ad Copy':
+      return Megaphone;
+    case 'Blog / Long Article':
+      return FileText;
+    default:
+      return Share2;
+  }
+}
+
+function getStyleIcon(id: string) {
+  switch (id) {
+    case 'Storytelling':
+      return BookOpen;
+    case 'AIDA Sales':
+      return TrendingUp;
+    case 'Educational':
+      return Lightbulb;
+    case 'Hook & Punchy':
+      return Zap;
+    case 'Problem-Solution':
+      return HelpCircle;
+    case 'Poetic & Emotional':
+      return Feather;
+    default:
+      return Feather;
+  }
+}
+
+function getToneIcon(id: string) {
+  switch (id) {
+    case 'Friendly & Warm':
+      return Heart;
+    case 'Professional & Trustworthy':
+      return Briefcase;
+    case 'Witty & Playful':
+      return Smile;
+    case 'Luxury & Sophisticated':
+      return Crown;
+    case 'Urgent / FOMO':
+      return Flame;
+    case 'Inspiring & Motivational':
+      return Sun;
+    default:
+      return MessageCircle;
+  }
+}
+
 export function ContentStudio({
   brands,
   selectedBrandId,
@@ -68,6 +148,9 @@ export function ContentStudio({
     () => brands.find((b) => b.id === selectedBrandId) || null,
     [brands, selectedBrandId]
   );
+
+  const workspaceTopRef = useRef<HTMLDivElement | null>(null);
+  const [mobilePanel, setMobilePanel] = useState<'setup' | 'result'>('setup');
 
   const [platform, setPlatform] = useState(PLATFORM_OPTIONS[0].id);
   const [writingStyle, setWritingStyle] = useState(WRITING_STYLE_OPTIONS[0].id);
@@ -92,20 +175,17 @@ export function ContentStudio({
   const [topicIdeas, setTopicIdeas] = useState<TopicIdea[]>([]);
   const [customRefineInput, setCustomRefineInput] = useState('');
   const [copied, setCopied] = useState(false);
-  const [copiedDesignKey, setCopiedDesignKey] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
   const [heroImgFailed, setHeroImgFailed] = useState(false);
 
-  // Sync brand default hashtags when user switches Brand Profile
   useEffect(() => {
     if (activeBrand?.defaultHashtags?.length && !loadedContent) {
       setHashtags(activeBrand.defaultHashtags);
     }
   }, [activeBrand?.id, loadedContent]);
 
-  // Populate studio when user loads a piece from Library
   useEffect(() => {
     if (!loadedContent) return;
     if (loadedContent.brandProfileId) {
@@ -126,9 +206,10 @@ export function ContentStudio({
     });
     setSavedContentId(loadedContent.id);
     setIsEditingDraft(false);
+    setMobilePanel('result');
     setStatusMessage({
       type: 'success',
-      text: 'သိမ်းဆည်းထားသော Content ကို စတူဒီယိုထဲသို့ ဖွင့်ပေးပြီးပါပြီ။',
+      text: 'Library မှ Content ကို ဖွင့်ပြီးပါပြီ။',
     });
     onClearLoadedContent();
   }, [loadedContent, onClearLoadedContent, onSelectBrand]);
@@ -147,11 +228,17 @@ export function ContentStudio({
     setHashtags((prev) => prev.filter((t) => t !== tag));
   };
 
+  const scrollToWorkspaceTopOnMobile = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      workspaceTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const handleGenerate = async () => {
     if (!topic.trim()) {
       setStatusMessage({
         type: 'error',
-        text: 'Content ရေးသားမည့် အကြောင်းအရာ (Topic) ကို ဦးစွာ ထည့်သွင်းပေးပါ။',
+        text: 'အကြောင်းအရာ (Topic) ထည့်ပေးပါ။',
       });
       return;
     }
@@ -160,6 +247,8 @@ export function ContentStudio({
     setIsGenerating(true);
     setSavedContentId(undefined);
     setIsEditingDraft(false);
+    setMobilePanel('result');
+    scrollToWorkspaceTopOnMobile();
 
     try {
       const data = await postApiJson<DraftContentResult>('/api/content/generate', {
@@ -178,7 +267,6 @@ export function ContentStudio({
 
       setDraft({
         title: data.title || topic.trim(),
-        designHeadline: data.designHeadline || '',
         hook: data.hook || '',
         body: data.body || '',
         cta: data.cta || '',
@@ -214,7 +302,6 @@ export function ContentStudio({
 
       setDraft({
         title: data.title || draft.title,
-        designHeadline: data.designHeadline || draft.designHeadline || '',
         hook: data.hook || '',
         body: data.body || '',
         cta: data.cta || '',
@@ -224,7 +311,7 @@ export function ContentStudio({
       setCustomRefineInput('');
       setStatusMessage({
         type: 'success',
-        text: 'Content ကို စတိုင်အသစ်ဖြင့် ပြန်လည်မွမ်းမံပေးပြီးပါပြီ။',
+        text: 'စာသားကို ပြင်ဆင်ပြီးပါပြီ။',
       });
     } catch (err) {
       setStatusMessage({
@@ -279,19 +366,6 @@ export function ContentStudio({
     }
   };
 
-  const handleCopyDesignHeadline = async (text: string, key: string) => {
-    if (!text.trim()) return;
-    try {
-      await navigator.clipboard.writeText(text.trim());
-      setCopiedDesignKey(key);
-      setTimeout(() => {
-        setCopiedDesignKey((prev) => (prev === key ? null : prev));
-      }, 1800);
-    } catch {
-      setStatusMessage({ type: 'error', text: 'Clipboard သို့ ကူးယူ၍ မရပါ။' });
-    }
-  };
-
   const handleSaveToLibrary = async () => {
     if (!draft) return;
     if (!isSignedIn) {
@@ -318,9 +392,7 @@ export function ContentStudio({
       }
       setStatusMessage({
         type: 'success',
-        text: savedContentId
-          ? 'ပြင်ဆင်ထားသော Content ကို Library ထဲတွင် Update လုပ်ပြီးပါပြီ။'
-          : 'Content ကို သင့် Library ထဲသို့ သိမ်းဆည်းပြီးပါပြီ။',
+        text: savedContentId ? 'Update သိမ်းဆည်းပြီးပါပြီ။' : 'Library ထဲသို့ သိမ်းဆည်းပြီးပါပြီ။',
       });
     } catch (err) {
       setStatusMessage({
@@ -333,22 +405,60 @@ export function ContentStudio({
   };
 
   return (
-    <div className="max-w-[1380px] mx-auto px-4 sm:px-8 py-8">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* LEFT COLUMN: Saved Brand Data Selector + Writer Controls */}
-        <section className="lg:col-span-5 bg-white border border-zinc-200 rounded-xl p-6 space-y-6">
-          {/* 1. Saved Brand Profile Selector */}
-          <div className="pb-5 border-b border-zinc-200 space-y-3">
+    <div ref={workspaceTopRef} className="max-w-[1380px] mx-auto px-4 sm:px-8 py-5 sm:py-8">
+      {/* Mobile-only Studio Switcher */}
+      <div className="lg:hidden mb-4">
+        <div className="grid grid-cols-2 gap-1 p-1 bg-zinc-200/70 rounded-xl border border-zinc-200">
+          <button
+            type="button"
+            onClick={() => setMobilePanel('setup')}
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              mobilePanel === 'setup'
+                ? 'bg-white text-zinc-950 font-semibold shadow-sm'
+                : 'text-zinc-600'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Setup</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobilePanel('result')}
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              mobilePanel === 'result'
+                ? 'bg-white text-zinc-950 font-semibold shadow-sm'
+                : 'text-zinc-600'
+            }`}
+          >
+            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>ရလဒ်{draft ? ' (1)' : ''}</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        {/* LEFT COLUMN: Compact Icon-Driven Writer Controls */}
+        <section
+          className={`${
+            mobilePanel === 'setup' ? 'block' : 'hidden lg:block'
+          } lg:col-span-5 bg-white border border-zinc-200/90 rounded-2xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-5`}
+        >
+          {/* 1. Brand Data */}
+          <div className="pb-4 border-b border-zinc-200/80 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="brandSelect" className="text-xs font-semibold text-zinc-900">
-                ၁။ သိမ်းထားသော Brand Data ရွေးချယ်ရန်
+              <label
+                htmlFor="brandSelect"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900"
+              >
+                <Building2 className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+                <span>Brand Data</span>
               </label>
               <button
                 type="button"
                 onClick={onGoToBrands}
-                className="text-xs font-medium text-[#C83E2B] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                className="text-xs font-medium text-[#B83324] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
               >
-                {brands.length > 0 ? 'Brand Data စီမံရန်' : '+ Brand Data အသစ်ထည့်ရန်'}
+                {brands.length > 0 ? 'စီမံမည်' : '+ Brand ထည့်'}
               </button>
             </div>
 
@@ -356,9 +466,9 @@ export function ContentStudio({
               id="brandSelect"
               value={selectedBrandId}
               onChange={(e) => onSelectBrand(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C83E2B]/30 focus:border-[#C83E2B]"
+              className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900"
             >
-              <option value="">— Brand Data မသုံးဘဲ ယေဘုယျရေးမည် —</option>
+              <option value="">— Brand မရွေးဘဲ ရေးမည် —</option>
               {brands.map((brand) => (
                 <option key={brand.id} value={brand.id}>
                   {brand.brandName} {brand.industry ? `(${brand.industry})` : ''}
@@ -366,135 +476,66 @@ export function ContentStudio({
               ))}
             </select>
 
-            {activeBrand ? (
-              <div className="text-xs text-zinc-600 leading-relaxed pt-1 space-y-1">
-                <div>
-                  <span className="font-medium text-zinc-800">Active Data: </span>
-                  <span>
-                    {[
-                      activeBrand.brandStory && 'Brand Story',
-                      activeBrand.targetAudience && 'Target Audience',
-                      activeBrand.productsAndUsp && 'Product USP',
-                      activeBrand.pricingAndOffers && 'Pricing/Offers',
-                      activeBrand.contactAndCta && 'Contact CTA',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || 'Brand Name Only'}
-                  </span>
-                </div>
-                {brandSources.length > 0 && (
-                  <div className="text-zinc-500">
-                    <span className="font-medium text-zinc-700">
-                      Attached Sources ({brandSources.length}):{' '}
-                    </span>
-                    <span>{brandSources.map((s) => s.title).join(' · ')}</span>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-zinc-500 leading-relaxed">
-                သင့်လုပ်ငန်း Data များ (စာသား၊ PDF၊ ပုံ၊ Google Doc၊ Website Link) ကို “Brand Data
-                များ” တွင် ကြိုတင်သိမ်းထားပါက Content ရေးတိုင်း အလိုအလျောက် ထည့်သွင်းရေးသားပေးပါမည်။
+            {activeBrand && brandSources.length > 0 && (
+              <p className="text-[11px] text-zinc-500 truncate">
+                Sources ({brandSources.length}): {brandSources.map((s) => s.title).join(' · ')}
               </p>
             )}
           </div>
 
-          {/* 2. Topic / Subject */}
-          <div className="space-y-2.5">
+          {/* 2. Topic */}
+          <div className="space-y-2.5 pb-4 border-b border-zinc-200/80">
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="topicInput" className="text-xs font-semibold text-zinc-900">
-                ၂။ ရေးသားမည့် အကြောင်းအရာ (Topic) *
+              <label
+                htmlFor="topicInput"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900"
+              >
+                <FileText className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+                <span>Topic *</span>
               </label>
               <button
                 type="button"
                 onClick={handleSuggestTopics}
                 disabled={isSuggestingTopics}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#C83E2B] hover:underline whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#B83324] hover:underline whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
                 <Lightbulb className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{isSuggestingTopics ? 'ရှာဖွေနေသည်...' : 'Topic Idea အကြံပြုပါ'}</span>
+                <span>{isSuggestingTopics ? 'ရှာနေသည်...' : 'Topic Idea'}</span>
               </button>
             </div>
             <textarea
               id="topicInput"
-              rows={3}
+              rows={2}
               maxLength={500}
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              placeholder="ဥပမာ - စနေ၊ တနင်္ဂနွေ မနက်ခင်း Promotion အကြောင်း (သို့) ဝန်ဆောင်မှုအသစ် မိတ်ဆက်ခြင်း..."
-              className="w-full px-3.5 py-2.5 text-sm bg-[#FAF9F6] border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C83E2B]/30 focus:border-[#C83E2B] leading-relaxed"
+              placeholder="ဥပမာ - Weekend Promotion / ပစ္စည်းသစ် မိတ်ဆက်..."
+              className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900 leading-relaxed"
             />
 
             {topicIdeas.length > 0 && (
-              <div className="pt-1 space-y-2">
-                <p className="text-[11px] font-medium text-zinc-500">
-                  အကြံပြုထားသော Topic နှင့် ပုံ Design စာသားတို (နှိပ်၍ ရွေးချယ်နိုင်သည်)
-                </p>
-                <div className="divide-y divide-zinc-200 border border-zinc-200 rounded-lg bg-[#FAF9F6] overflow-hidden">
-                  {topicIdeas.map((idea, idx) => {
-                    const copyKey = `topic-${idx}`;
-                    const isHeadlineCopied = copiedDesignKey === copyKey;
-                    return (
-                      <div
-                        key={idx}
-                        className="flex items-start justify-between gap-2 p-2.5 hover:bg-zinc-100/80 transition-colors"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTopic(idea.topic);
-                            if (idea.visualHeadline) {
-                              setExtraBrief(`ပုံ Design ခေါင်းစဉ်: ${idea.visualHeadline}`);
-                            }
-                            const matchedStyle = WRITING_STYLE_OPTIONS.find(
-                              (s) =>
-                                s.id.toLowerCase() === idea.recommendedStyle.toLowerCase() ||
-                                idea.recommendedStyle.toLowerCase().includes(s.id.toLowerCase())
-                            );
-                            if (matchedStyle) setWritingStyle(matchedStyle.id);
-                          }}
-                          className="flex-1 text-left min-w-0 cursor-pointer"
-                        >
-                          <p className="text-xs font-semibold text-zinc-900 leading-snug">
-                            {idea.topic}
-                          </p>
-                          {idea.visualHeadline && (
-                            <p className="text-[11px] text-zinc-700 mt-1 leading-snug">
-                              <span className="text-zinc-500">ပုံ Design စာသားတို: </span>
-                              <span className="font-semibold text-[#C83E2B]">
-                                “{idea.visualHeadline}”
-                              </span>
-                            </p>
-                          )}
-                          <p className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
-                            {idea.angle} · {idea.recommendedStyle}
-                          </p>
-                        </button>
-
-                        {idea.visualHeadline && (
-                          <button
-                            type="button"
-                            onClick={() => handleCopyDesignHeadline(idea.visualHeadline, copyKey)}
-                            title="ပုံ Design စာသားတိုကို Copy ကူးမည်"
-                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-zinc-600 bg-white border border-zinc-200 rounded hover:border-zinc-400 hover:text-zinc-900 transition-colors shrink-0 cursor-pointer"
-                          >
-                            {isHeadlineCopied ? (
-                              <>
-                                <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
-                                <span>ကူးပြီး</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3 h-3" aria-hidden="true" />
-                                <span>Copy</span>
-                              </>
-                            )}
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+              <div className="divide-y divide-zinc-200/80 border border-zinc-200 rounded-xl bg-[#F8F7F5] overflow-hidden">
+                {topicIdeas.map((idea, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      setTopic(idea.topic);
+                      const matchedStyle = WRITING_STYLE_OPTIONS.find(
+                        (s) =>
+                          s.id.toLowerCase() === idea.recommendedStyle.toLowerCase() ||
+                          idea.recommendedStyle.toLowerCase().includes(s.id.toLowerCase())
+                      );
+                      if (matchedStyle) setWritingStyle(matchedStyle.id);
+                    }}
+                    className="w-full text-left p-2.5 min-h-[44px] hover:bg-zinc-100 transition-colors cursor-pointer"
+                  >
+                    <p className="text-xs font-semibold text-zinc-900 leading-snug">{idea.topic}</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
+                      {idea.angle} · {idea.recommendedStyle}
+                    </p>
+                  </button>
+                ))}
               </div>
             )}
 
@@ -502,84 +543,95 @@ export function ContentStudio({
               type="text"
               value={extraBrief}
               onChange={(e) => setExtraBrief(e.target.value)}
-              placeholder="ထပ်ဖြည့်ချင်သော အချက်အလက်ရှိပါက ရေးပါ (Optional)"
-              className="w-full px-3.5 py-2 text-xs bg-[#FAF9F6] border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C83E2B]/30 focus:border-[#C83E2B]"
+              placeholder="ထပ်ဖြည့်ချက် (Optional)"
+              className="w-full min-h-[40px] px-3.5 py-2 text-base sm:text-xs bg-[#F8F7F5] border border-zinc-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900"
             />
           </div>
 
           {/* 3. Platform */}
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-zinc-900">
-              ၃။ Platform / Content ပုံစံ
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
+              <Share2 className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+              <span>Platform</span>
             </label>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
               {PLATFORM_OPTIONS.map((opt) => {
+                const Icon = getPlatformIcon(opt.id);
                 const active = platform === opt.id;
                 return (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => setPlatform(opt.id)}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`inline-flex items-center justify-center sm:justify-start gap-1.5 min-h-[42px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap truncate cursor-pointer ${
                       active
-                        ? 'bg-zinc-900 text-white border-zinc-900'
-                        : 'bg-[#FAF9F6] text-zinc-700 border-zinc-200 hover:border-zinc-400'
+                        ? 'bg-[#141416] text-white border-[#141416]'
+                        : 'bg-[#F8F7F5] text-zinc-700 border-zinc-200 hover:border-zinc-400'
                     }`}
                   >
-                    {opt.myanmarLabel}
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{opt.myanmarLabel}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* 4. Writing Style */}
+          {/* 4. Writing Style (Compact Icon + Label Tiles) */}
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-zinc-900">
-              ၄။ Writing Style (ရေးသားဟန်)
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
+              <Feather className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+              <span>Writing Style</span>
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {WRITING_STYLE_OPTIONS.map((opt) => {
+                const Icon = getStyleIcon(opt.id);
                 const active = writingStyle === opt.id;
                 return (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => setWritingStyle(opt.id)}
-                    className={`p-2.5 text-left rounded-lg border transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-2 px-3 min-h-[44px] sm:min-h-[40px] text-left rounded-xl border transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#C83E2B]/[0.06] border-[#C83E2B] text-zinc-900'
-                        : 'bg-[#FAF9F6] border-zinc-200 text-zinc-700 hover:border-zinc-400'
+                        ? 'bg-[#B83324]/[0.06] border-[#B83324] text-zinc-950 font-semibold'
+                        : 'bg-[#F8F7F5] border-zinc-200 text-zinc-700 hover:border-zinc-400'
                     }`}
                   >
-                    <p className="text-xs font-semibold leading-snug">{opt.myanmarLabel}</p>
-                    <p className="text-[11px] text-zinc-500 mt-0.5 leading-snug">{opt.description}</p>
+                    <Icon
+                      className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[#B83324]' : 'text-zinc-500'}`}
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs truncate">{opt.myanmarLabel}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* 5. Tone */}
+          {/* 5. Tone (Compact Icon + Label Tiles) */}
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-zinc-900">
-              ၅။ Tone (လေသံ)
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
+              <Sliders className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+              <span>Tone</span>
             </label>
             <div className="grid grid-cols-2 gap-2">
               {TONE_OPTIONS.map((opt) => {
+                const Icon = getToneIcon(opt.id);
                 const active = tone === opt.id;
                 return (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => setTone(opt.id)}
-                    className={`px-3 py-2 text-left rounded-lg border transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-3 py-2 text-left rounded-xl border transition-colors cursor-pointer ${
                       active
-                        ? 'bg-zinc-900 text-white border-zinc-900'
-                        : 'bg-[#FAF9F6] text-zinc-700 border-zinc-200 hover:border-zinc-400'
+                        ? 'bg-[#141416] text-white border-[#141416]'
+                        : 'bg-[#F8F7F5] text-zinc-700 border-zinc-200 hover:border-zinc-400'
                     }`}
                   >
-                    <p className="text-xs font-medium truncate">{opt.myanmarLabel}</p>
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="text-xs font-medium truncate">{opt.myanmarLabel}</span>
                   </button>
                 );
               })}
@@ -588,10 +640,11 @@ export function ContentStudio({
 
           {/* 6. Length */}
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-zinc-900">
-              ၆။ စာအရှည် (Length)
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
+              <AlignLeft className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+              <span>Length</span>
             </label>
-            <div className="grid grid-cols-3 gap-1.5 p-1 bg-zinc-100 rounded-lg border border-zinc-200">
+            <div className="grid grid-cols-3 gap-1.5 p-1 bg-zinc-100 rounded-xl border border-zinc-200/90">
               {LENGTH_OPTIONS.map((opt) => {
                 const active = length === opt.id;
                 return (
@@ -599,14 +652,14 @@ export function ContentStudio({
                     key={opt.id}
                     type="button"
                     onClick={() => setLength(opt.id)}
-                    className={`py-2 px-2 text-center rounded-md transition-colors cursor-pointer ${
+                    className={`min-h-[44px] py-1.5 px-2 text-center rounded-lg transition-colors cursor-pointer ${
                       active
-                        ? 'bg-white text-zinc-900 shadow-sm'
+                        ? 'bg-white text-zinc-950 shadow-sm'
                         : 'text-zinc-600 hover:text-zinc-900'
                     }`}
                   >
                     <span className="block text-xs font-semibold whitespace-nowrap">{opt.myanmarLabel}</span>
-                    <span className="block text-[10px] font-mono tabular-nums text-zinc-500 mt-0.5">
+                    <span className="block text-[10px] font-mono tabular-nums text-zinc-500">
                       {opt.rangeLabel}
                     </span>
                   </button>
@@ -616,10 +669,14 @@ export function ContentStudio({
           </div>
 
           {/* 7. Hashtags (#) */}
-          <div className="space-y-2.5 pt-2 border-t border-zinc-200">
-            <div className="flex items-center justify-between">
-              <label htmlFor="studioHashtagInput" className="text-xs font-semibold text-zinc-900">
-                ၇။ Hashtag များ (#)
+          <div className="space-y-2.5 pt-3 border-t border-zinc-200/80">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="studioHashtagInput"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900"
+              >
+                <Hash className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+                <span>Hashtags</span>
               </label>
               {activeBrand && activeBrand.defaultHashtags?.length > 0 && (
                 <button
@@ -627,9 +684,9 @@ export function ContentStudio({
                   onClick={() => {
                     activeBrand.defaultHashtags.forEach((t) => addHashtag(t));
                   }}
-                  className="text-[11px] font-medium text-[#C83E2B] hover:underline cursor-pointer"
+                  className="text-[11px] font-medium text-[#B83324] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  + Brand # များထည့်မည်
+                  + Brand #
                 </button>
               )}
             </div>
@@ -647,19 +704,19 @@ export function ContentStudio({
                     setHashtagInput('');
                   }
                 }}
-                placeholder="#tag ရိုက်ပြီး Enter နှိပ်ပါ"
-                className="flex-1 px-3 py-2 text-xs bg-[#FAF9F6] border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C83E2B]/30 focus:border-[#C83E2B]"
+                placeholder="#tag"
+                className="flex-1 min-h-[42px] sm:min-h-[38px] px-3.5 py-2 text-base sm:text-xs bg-[#F8F7F5] border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900"
               />
               <button
                 type="button"
+                aria-label="Add hashtag"
                 onClick={() => {
                   addHashtag(hashtagInput);
                   setHashtagInput('');
                 }}
-                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-zinc-700 bg-zinc-100 border border-zinc-300 rounded-lg hover:bg-zinc-200 transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center w-11 min-h-[42px] sm:min-h-[38px] text-xs font-medium text-zinc-800 bg-zinc-100 border border-zinc-300 rounded-xl hover:bg-zinc-200 transition-colors shrink-0 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>ထည့်</span>
+                <Plus className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -670,7 +727,7 @@ export function ContentStudio({
                     key={tag}
                     type="button"
                     onClick={() => removeHashtag(tag)}
-                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-mono text-zinc-800 bg-zinc-100 border border-zinc-200 rounded-md hover:bg-red-50 hover:text-red-700 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-mono text-zinc-800 bg-zinc-100 border border-zinc-200 rounded-lg hover:bg-red-50 hover:text-red-700 transition-colors cursor-pointer"
                   >
                     <span>{tag}</span>
                     <X className="w-3 h-3" aria-hidden="true" />
@@ -679,39 +736,39 @@ export function ContentStudio({
               </div>
             )}
 
-            <div className="flex flex-wrap gap-1.5 pt-1">
+            <div className="flex flex-wrap gap-1.5">
               {CURATED_HASHTAG_PRESETS.filter((t) => !hashtags.includes(t))
-                .slice(0, 6)
+                .slice(0, 5)
                 .map((preset) => (
                   <button
                     key={preset}
                     type="button"
                     onClick={() => addHashtag(preset)}
-                    className="px-2 py-1 text-[11px] font-mono text-zinc-600 bg-white border border-zinc-200 rounded hover:border-zinc-400 hover:text-zinc-900 transition-colors cursor-pointer"
+                    className="px-2 py-1 text-[11px] font-mono text-zinc-600 bg-white border border-zinc-200 rounded-lg hover:border-zinc-400 hover:text-zinc-900 transition-colors cursor-pointer"
                   >
                     + {preset}
                   </button>
                 ))}
             </div>
 
-            <div className="pt-2 space-y-2">
-              <label className="flex items-center gap-2 text-xs text-zinc-700 cursor-pointer">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+              <label className="flex items-center gap-2 min-h-[34px] text-xs text-zinc-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={autoGenerateHashtags}
                   onChange={(e) => setAutoGenerateHashtags(e.target.checked)}
-                  className="rounded border-zinc-300 text-[#C83E2B] focus:ring-[#C83E2B]"
+                  className="w-4 h-4 rounded border-zinc-300 text-[#B83324] focus:ring-[#B83324]"
                 />
-                <span>သင့်တော်သော #Hashtag အသစ်များ AI မှ ထပ်ဖြည့်ပေးမည်</span>
+                <span>AI # ထပ်ဖြည့်</span>
               </label>
-              <label className="flex items-center gap-2 text-xs text-zinc-700 cursor-pointer">
+              <label className="flex items-center gap-2 min-h-[34px] text-xs text-zinc-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={includeContactCta}
                   onChange={(e) => setIncludeContactCta(e.target.checked)}
-                  className="rounded border-zinc-300 text-[#C83E2B] focus:ring-[#C83E2B]"
+                  className="w-4 h-4 rounded border-zinc-300 text-[#B83324] focus:ring-[#B83324]"
                 />
-                <span>Brand ၏ ဆက်သွယ်ရန် / CTA အချက်အလက် ထည့်ရေးမည်</span>
+                <span>Brand CTA ထည့်</span>
               </label>
             </div>
           </div>
@@ -720,19 +777,40 @@ export function ContentStudio({
             type="button"
             onClick={handleGenerate}
             disabled={isGenerating}
-            className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#C83E2B] rounded-lg hover:bg-[#B23322] transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#B83324] rounded-xl hover:bg-[#9E2A1D] active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
           >
             <PenTool className="w-4 h-4" aria-hidden="true" />
-            <span>{isGenerating ? 'မြန်မာ Content ရေးသားနေသည်...' : 'Creative Content ရေးပေးပါ'}</span>
+            <span>{isGenerating ? 'ရေးသားနေသည်...' : 'Content ရေးပေးပါ'}</span>
           </button>
         </section>
 
-        {/* RIGHT COLUMN: Creative Output Canvas & Refinement */}
-        <section className="lg:col-span-7 space-y-6">
+        {/* RIGHT COLUMN: Creative Output Canvas */}
+        <section
+          className={`${
+            mobilePanel === 'result' ? 'block' : 'hidden lg:block'
+          } lg:col-span-7 space-y-4 lg:sticky lg:top-24`}
+        >
+          {/* Mobile Back to Setup Bar */}
+          <div className="lg:hidden flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setMobilePanel('setup')}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 text-xs font-medium text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Setup</span>
+            </button>
+            {draft && (
+              <span className="text-xs font-mono tabular-nums text-zinc-500">
+                {charCount} chars
+              </span>
+            )}
+          </div>
+
           {statusMessage && (
             <div
               role="status"
-              className={`p-3.5 rounded-lg border text-xs leading-relaxed ${
+              className={`p-3.5 rounded-xl border text-xs leading-relaxed ${
                 statusMessage.type === 'success'
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                   : 'bg-red-50 border-red-200 text-red-900'
@@ -743,18 +821,18 @@ export function ContentStudio({
           )}
 
           {!draft && !isGenerating ? (
-            <div className="bg-white border border-zinc-200 rounded-xl overflow-hidden">
-              <div className="h-64 sm:h-80 bg-zinc-100 border-b border-zinc-200">
+            <div className="bg-white border border-zinc-200/90 rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+              <div className="h-56 sm:h-72 lg:h-80 bg-zinc-100 border-b border-zinc-200/80">
                 {!heroImgFailed ? (
                   <img
                     src="/src/assets/images/studio_desk_editorial_1796824858219.jpg"
-                    alt="Warm minimalist writer desk with notebook, brass fountain pen, and celadon teacup"
+                    alt="Minimalist writer desk"
                     referrerPolicy="no-referrer"
                     onError={() => setHeroImgFailed(true)}
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col justify-end p-8 bg-gradient-to-br from-stone-100 to-stone-200">
+                  <div className="w-full h-full flex flex-col justify-end p-6 sm:p-8 bg-gradient-to-br from-stone-100 to-stone-200">
                     <p className="font-display text-2xl font-semibold text-zinc-800">
                       Kalaung Editorial Desk
                     </p>
@@ -762,43 +840,29 @@ export function ContentStudio({
                 )}
               </div>
 
-              <div className="p-6 sm:p-8 space-y-5">
-                <div>
-                  <p className="text-xs font-medium text-[#C83E2B] mb-1.5">
-                    Myanmar Copywriting Workspace
-                  </p>
-                  <h2 className="font-myanmar-serif text-xl sm:text-2xl font-semibold text-zinc-900 [text-wrap:balance]">
-                    သင့် Brand Data နှင့် စတိုင်အတိုင်း ရသမြောက် မြန်မာ Content များ ဖန်တီးပါ
-                  </h2>
-                </div>
+              <div className="p-5 sm:p-7 space-y-5">
+                <h2 className="font-myanmar-serif text-lg sm:text-2xl font-semibold text-zinc-950 leading-snug [text-wrap:balance]">
+                  Brand Data နှင့် စတိုင်အတိုင်း မြန်မာ Content များ ဖန်တီးပါ
+                </h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-4 border-t border-zinc-200 text-xs text-zinc-600 leading-relaxed">
-                  <div>
-                    <p className="font-semibold text-zinc-900 mb-1">01. Brand Data အမြဲအသင့်</p>
-                    <p>
-                      တစ်ကြိမ်သိမ်းထားရုံဖြင့် Product USP, ဈေးနှုန်းနှင့် CTA များကို
-                      အလိုအလျောက် ယူသုံးပေးသည်။
-                    </p>
+                <div className="grid grid-cols-3 gap-3 pt-4 border-t border-zinc-200/80 text-xs text-zinc-700">
+                  <div className="flex items-center gap-2">
+                    <Database className="w-4 h-4 text-[#B83324] shrink-0" aria-hidden="true" />
+                    <span className="font-medium truncate">Brand Data</span>
                   </div>
-                  <div>
-                    <p className="font-semibold text-zinc-900 mb-1">02. သဘာဝကျသော မြန်မာစကားပြေ</p>
-                    <p>
-                      ဘာသာပြန်သံမဟုတ်ဘဲ စာဖတ်သူစိတ်ထဲ ထိမိစေမည့် မြန်မာ Content Writer
-                      လက်ရာအတိုင်း ရေးပေးသည်။
-                    </p>
+                  <div className="flex items-center gap-2">
+                    <Feather className="w-4 h-4 text-[#B83324] shrink-0" aria-hidden="true" />
+                    <span className="font-medium truncate">သဘာဝမြန်မာစာ</span>
                   </div>
-                  <div>
-                    <p className="font-semibold text-zinc-900 mb-1">03. တစ်ချက်နှိပ် ပြင်ဆင်နိုင်</p>
-                    <p>
-                      Hook ပိုမိုက်အောင်ပြင်ခြင်း၊ ပိုတိုအောင်ချုံ့ခြင်းနှင့် Library တွင်
-                      သိမ်းဆည်းခြင်းများ ပြုလုပ်နိုင်သည်။
-                    </p>
+                  <div className="flex items-center gap-2">
+                    <Sliders className="w-4 h-4 text-[#B83324] shrink-0" aria-hidden="true" />
+                    <span className="font-medium truncate">Refine &amp; Save</span>
                   </div>
                 </div>
               </div>
             </div>
           ) : isGenerating ? (
-            <div className="bg-white border border-zinc-200 rounded-xl p-8 space-y-6 animate-pulse">
+            <div className="bg-white border border-zinc-200/90 rounded-2xl p-6 sm:p-8 space-y-5 animate-pulse shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
               <div className="h-5 bg-zinc-200 rounded w-1/3" />
               <div className="space-y-3">
                 <div className="h-4 bg-zinc-200 rounded w-full" />
@@ -808,41 +872,36 @@ export function ContentStudio({
               <div className="space-y-3 pt-4 border-t border-zinc-100">
                 <div className="h-4 bg-zinc-200 rounded w-full" />
                 <div className="h-4 bg-zinc-200 rounded w-10/12" />
-                <div className="h-4 bg-zinc-100 rounded w-3/4" />
               </div>
-              <p className="text-xs text-zinc-500 pt-2">
-                သင့် Brand Data နှင့် ရွေးချယ်ထားသော Style အတိုင်း မြန်မာ Content ရေးသားနေပါသည်...
-              </p>
             </div>
           ) : draft ? (
-            <div className="bg-white border border-zinc-200 rounded-xl overflow-hidden">
+            <div className="bg-white border border-zinc-200/90 rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
               {/* Result Top Action Bar */}
-              <div className="px-6 py-4 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3 bg-[#FAF9F6]/60">
+              <div className="px-5 sm:px-6 py-4 border-b border-zinc-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-[#F8F7F5]/80">
                 <div className="min-w-0">
-                  <h2 className="text-base font-semibold text-zinc-900 truncate">
+                  <h2 className="text-base font-semibold text-zinc-950 truncate">
                     {draft.title}
                   </h2>
-                  <p className="text-xs text-zinc-500 mt-0.5 tabular-nums">
-                    {activeBrand ? activeBrand.brandName : 'General'} · {platform} · {writingStyle} ·{' '}
-                    {charCount} chars
+                  <p className="text-xs text-zinc-500 mt-0.5 tabular-nums truncate">
+                    {activeBrand ? activeBrand.brandName : 'General'} · {platform} · {charCount} chars
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 shrink-0 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setIsEditingDraft(!isEditingDraft)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 bg-white border border-zinc-300 rounded-lg hover:bg-zinc-50 transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] sm:min-h-[36px] text-xs font-medium text-zinc-700 bg-white border border-zinc-300 rounded-xl hover:bg-zinc-50 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     {isEditingDraft ? (
                       <>
                         <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>အချောကြည့်မည်</span>
+                        <span>အချော</span>
                       </>
                     ) : (
                       <>
                         <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>ပြင်ဆင်မည်</span>
+                        <span>ပြင်မည်</span>
                       </>
                     )}
                   </button>
@@ -850,7 +909,7 @@ export function ContentStudio({
                   <button
                     type="button"
                     onClick={handleCopyAll}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 bg-white border border-zinc-300 rounded-lg hover:bg-zinc-50 transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] sm:min-h-[36px] text-xs font-medium text-zinc-700 bg-white border border-zinc-300 rounded-xl hover:bg-zinc-50 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     {copied ? (
                       <>
@@ -860,7 +919,7 @@ export function ContentStudio({
                     ) : (
                       <>
                         <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Copy All</span>
+                        <span>Copy</span>
                       </>
                     )}
                   </button>
@@ -869,7 +928,7 @@ export function ContentStudio({
                     type="button"
                     onClick={handleSaveToLibrary}
                     disabled={isSaving}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-zinc-900 rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[40px] sm:min-h-[36px] text-xs font-medium text-white bg-[#141416] rounded-xl hover:bg-zinc-800 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                   >
                     {savedContentId ? (
                       <BookmarkCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -877,111 +936,68 @@ export function ContentStudio({
                       <Save className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
                     <span>
-                      {isSaving
-                        ? 'သိမ်းနေသည်...'
-                        : savedContentId
-                        ? 'Update သိမ်းမည်'
-                        : 'သိမ်းဆည်းမည်'}
+                      {isSaving ? '...' : savedContentId ? 'Update' : 'သိမ်းမည်'}
                     </span>
                   </button>
                 </div>
               </div>
 
-              {/* Poster / Graphic Design Headline & Writer Editorial Note */}
-              {draft.designHeadline && (
-                <div className="px-6 py-3 bg-white border-b border-zinc-200 flex items-center justify-between gap-3">
-                  <div className="min-w-0 text-xs leading-relaxed">
-                    <span className="text-zinc-500 font-medium">ပုံ Design ထဲထည့်မည့် စာသားတို: </span>
-                    <span className="font-semibold text-[#C83E2B]">{draft.designHeadline}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyDesignHeadline(draft.designHeadline || '', 'draft-design')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-zinc-700 bg-[#FAF9F6] border border-zinc-200 rounded-md hover:border-zinc-400 transition-colors shrink-0 cursor-pointer"
-                  >
-                    {copiedDesignKey === 'draft-design' ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-600" aria-hidden="true" />
-                        <span>ကူးပြီး</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3" aria-hidden="true" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
-
               {draft.writerNote && (
-                <div className="px-6 py-3 bg-[#FAF9F6] border-b border-zinc-200 text-xs text-zinc-600 leading-relaxed">
-                  <span className="font-semibold text-zinc-800">Writer Note: </span>
+                <div className="px-5 sm:px-6 py-2.5 bg-[#F8F7F5] border-b border-zinc-200/80 text-xs text-zinc-600 leading-relaxed">
                   {draft.writerNote}
                 </div>
               )}
 
               {/* Content Canvas (Preview vs Edit) */}
               {isEditingDraft ? (
-                <div className="p-6 space-y-4">
+                <div className="p-5 sm:p-6 space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                      ခေါင်းစဉ် (Title)
+                      Title
                     </label>
                     <input
                       type="text"
                       value={draft.title}
                       onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                      className="w-full px-3.5 py-2 text-sm bg-[#FAF9F6] border border-zinc-300 rounded-lg"
+                      className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                      ပုံ Design ထဲထည့်မည့် ခေါင်းစဉ်စာသားတို (Design Headline)
-                    </label>
-                    <input
-                      type="text"
-                      value={draft.designHeadline || ''}
-                      onChange={(e) => setDraft({ ...draft, designHeadline: e.target.value })}
-                      className="w-full px-3.5 py-2 text-sm bg-[#FAF9F6] border border-zinc-300 rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                      အစပျိုးစာသား (Hook)
+                      Hook
                     </label>
                     <textarea
                       rows={2}
                       value={draft.hook}
                       onChange={(e) => setDraft({ ...draft, hook: e.target.value })}
-                      className="w-full px-3.5 py-2 text-sm bg-[#FAF9F6] border border-zinc-300 rounded-lg leading-relaxed"
+                      className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl leading-relaxed"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                      အဓိကစာကိုယ် (Body)
+                      Body
                     </label>
                     <textarea
                       rows={10}
                       value={draft.body}
                       onChange={(e) => setDraft({ ...draft, body: e.target.value })}
-                      className="w-full px-3.5 py-2 text-sm bg-[#FAF9F6] border border-zinc-300 rounded-lg leading-relaxed"
+                      className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl leading-relaxed"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                      Call-To-Action (CTA)
+                      CTA
                     </label>
                     <textarea
                       rows={2}
                       value={draft.cta}
                       onChange={(e) => setDraft({ ...draft, cta: e.target.value })}
-                      className="w-full px-3.5 py-2 text-sm bg-[#FAF9F6] border border-zinc-300 rounded-lg leading-relaxed"
+                      className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl leading-relaxed"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                      Hashtags (Space ခြား၍ ရေးပါ)
+                      Hashtags
                     </label>
                     <input
                       type="text"
@@ -996,12 +1012,12 @@ export function ContentStudio({
                             .map((t) => (t.startsWith('#') ? t : `#${t}`)),
                         })
                       }
-                      className="w-full px-3.5 py-2 text-xs font-mono bg-[#FAF9F6] border border-zinc-300 rounded-lg"
+                      className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-xs font-mono bg-[#F8F7F5] border border-zinc-300 rounded-xl"
                     />
                   </div>
                 </div>
               ) : (
-                <div className="p-6 sm:p-8 space-y-5 text-[15px] text-zinc-900 leading-[1.85]">
+                <div className="p-5 sm:p-8 space-y-5 text-[15px] sm:text-[16px] text-zinc-900 leading-[1.9] max-w-[68ch]">
                   {draft.hook && (
                     <p className="font-semibold text-base sm:text-[17px] text-zinc-950 whitespace-pre-line">
                       {draft.hook}
@@ -1011,52 +1027,46 @@ export function ContentStudio({
                   <div className="whitespace-pre-line text-zinc-800">{draft.body}</div>
 
                   {draft.cta && (
-                    <p className="font-medium text-zinc-900 pt-3 border-t border-zinc-100 whitespace-pre-line">
+                    <p className="font-medium text-zinc-900 pt-4 border-t border-zinc-100 whitespace-pre-line">
                       {draft.cta}
                     </p>
                   )}
 
                   {draft.hashtags.length > 0 && (
-                    <p className="text-xs font-mono text-[#C83E2B] pt-1 leading-relaxed">
+                    <p className="text-xs font-mono text-[#B83324] pt-1 leading-relaxed break-words">
                       {draft.hashtags.join(' ')}
                     </p>
                   )}
                 </div>
               )}
 
-              {/* One-Click AI Refinement Bar */}
-              <div className="px-6 py-5 bg-[#FAF9F6] border-t border-zinc-200 space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-zinc-800">
-                    စာသားကို ထပ်မံပြုပြင်မွမ်းမံရန် (Refine)
-                  </p>
-                  {isRefining && (
-                    <span className="text-xs text-[#C83E2B] font-medium">ပြင်ဆင်ရေးသားနေသည်...</span>
-                  )}
-                </div>
-
+              {/* Compact Icon-Based Refinement Bar */}
+              <div className="px-5 sm:px-6 py-4 bg-[#F8F7F5] border-t border-zinc-200/80 space-y-3">
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { id: 'stronger_hook', label: 'Hook ပိုမိုက်အောင်ပြင်' },
-                    { id: 'more_creative', label: 'Creative Angle ပြောင်းရေး' },
-                    { id: 'shorter', label: 'ပိုတိုအောင်ချုံ့မည်' },
-                    { id: 'harder_sales', label: 'အရောင်းပိုသွက်အောင်ပြင်' },
-                    { id: 'softer_warm', label: 'ပိုနွေးထွေးအောင်ပြင်' },
-                  ].map((action) => (
-                    <button
-                      key={action.id}
-                      type="button"
-                      disabled={isRefining}
-                      onClick={() => handleRefine(action.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 bg-white border border-zinc-300 rounded-lg hover:border-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                      <span>{action.label}</span>
-                    </button>
-                  ))}
+                    { id: 'stronger_hook', label: 'Hook မိုက်အောင်', icon: Zap },
+                    { id: 'more_creative', label: 'Angle ပြောင်း', icon: Shuffle },
+                    { id: 'shorter', label: 'ပိုတိုအောင်', icon: Minimize2 },
+                    { id: 'harder_sales', label: 'အရောင်းသွက်', icon: TrendingUp },
+                    { id: 'softer_warm', label: 'ပိုနွေးထွေး', icon: Heart },
+                  ].map((action) => {
+                    const Icon = action.icon;
+                    return (
+                      <button
+                        key={action.id}
+                        type="button"
+                        disabled={isRefining}
+                        onClick={() => handleRefine(action.id)}
+                        className="inline-flex items-center gap-1.5 px-3 min-h-[38px] text-xs font-medium text-zinc-700 bg-white border border-zinc-300 rounded-xl hover:border-zinc-500 hover:text-zinc-950 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{action.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
-                <div className="flex gap-2 pt-1">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"
                     value={customRefineInput}
@@ -1067,16 +1077,16 @@ export function ContentStudio({
                         handleRefine('custom', customRefineInput);
                       }
                     }}
-                    placeholder="ဥပမာ - လူငယ်ဆန်ဆန် ဗန်းစကားလေးနည်းနည်းထည့်ပြီး ပြန်ရေးပေးပါ..."
-                    className="flex-1 px-3.5 py-2 text-xs bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C83E2B]/30 focus:border-[#C83E2B]"
+                    placeholder="စိတ်ကြိုက် ပြင်ခိုင်းရန်..."
+                    className="flex-1 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 text-base sm:text-xs bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900"
                   />
                   <button
                     type="button"
                     disabled={isRefining || !customRefineInput.trim()}
                     onClick={() => handleRefine('custom', customRefineInput)}
-                    className="px-4 py-2 text-xs font-medium text-white bg-zinc-900 rounded-lg hover:bg-zinc-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40"
+                    className="px-4 min-h-[44px] sm:min-h-[38px] text-xs font-medium text-white bg-[#141416] rounded-xl hover:bg-zinc-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40"
                   >
-                    ပြင်ရေးမည်
+                    {isRefining ? 'ပြင်နေ...' : 'ပြင်ရေးမည်'}
                   </button>
                 </div>
               </div>

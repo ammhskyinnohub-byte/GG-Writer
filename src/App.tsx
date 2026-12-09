@@ -357,7 +357,7 @@ function StudioWorkspace() {
   const activeBrandSources = selectedBrandId ? sourcesByBrand[selectedBrandId] || [] : [];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F6] text-[#18181B]">
+    <div className="min-h-screen flex flex-col bg-[#F6F5F2] text-[#141416] pb-20 md:pb-0">
       <Header
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -371,7 +371,7 @@ function StudioWorkspace() {
 
       {authError && (
         <div className="max-w-[1380px] mx-auto w-full px-4 sm:px-8 pt-4">
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-900">
+          <div className="p-3.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-900 leading-relaxed">
             {authError}
           </div>
         </div>
@@ -430,10 +430,10 @@ function StudioWorkspace() {
         )}
       </main>
 
-      <footer className="border-t border-zinc-200 py-5 px-4 sm:px-8 mt-12">
-        <div className="max-w-[1380px] mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-500">
-          <span>Kalaung Studio — Myanmar Creative Content Workspace</span>
-          <span>Brand Knowledge · Style &amp; Tone Control · Cloud Saved Archive</span>
+      <footer className="border-t border-zinc-200/90 py-5 px-4 sm:px-8 mt-8">
+        <div className="max-w-[1380px] mx-auto flex items-center justify-between gap-4 text-xs text-zinc-500">
+          <span className="font-medium text-zinc-700">Kalaung Studio</span>
+          <span>Myanmar Creative Content Studio</span>
         </div>
       </footer>
     </div>

@@ -79,7 +79,6 @@ export interface ExtractedSourceResult {
 
 export interface DraftContentResult {
   title: string;
-  designHeadline?: string;
   hook: string;
   body: string;
   cta: string;
@@ -105,7 +104,6 @@ export interface GeneratedContent extends DraftContentResult {
 
 export interface TopicIdea {
   topic: string;
-  visualHeadline: string;
   angle: string;
   recommendedStyle: string;
 }

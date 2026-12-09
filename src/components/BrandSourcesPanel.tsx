@@ -284,37 +284,35 @@ export function BrandSourcesPanel({
   };
 
   return (
-    <div className="bg-white border border-zinc-200 rounded-xl p-6 sm:p-8 space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-zinc-200">
-        <div>
-          <h3 className="text-base font-semibold text-zinc-900">
-            ဖိုင်များနှင့် Link များမှ Brand Data ထည့်သွင်းသိမ်းဆည်းရန်
+    <div className="bg-white border border-zinc-200/90 rounded-2xl p-5 sm:p-7 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-200/80">
+        <div className="flex items-center gap-2">
+          <Upload className="w-4 h-4 text-[#B83324] shrink-0" aria-hidden="true" />
+          <h3 className="text-sm font-semibold text-zinc-950">
+            ဖိုင်နှင့် Link များ ({sources.length})
           </h3>
-          <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
-            PDF, PNG, JPEG ပုံများ (Product Catalog, Menu, Flyer) သို့မဟုတ် Google Doc Link နှင့် Website
-            Link များကို ထည့်ပေးလိုက်ရုံဖြင့် အချက်အလက်များကို AI မှ ဖတ်ရှုစုစည်းပြီး Firebase ထဲတွင်
-            သိမ်းဆည်းပေးပါမည်။
-          </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 p-1 bg-zinc-100 rounded-lg border border-zinc-200 shrink-0">
+        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-zinc-100 rounded-xl border border-zinc-200/90 shrink-0 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setInputMode('file')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              inputMode === 'file' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600'
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[32px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              inputMode === 'file' ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-600'
             }`}
           >
-            PDF / PNG / JPEG
+            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>PDF / ပုံ</span>
           </button>
           <button
             type="button"
             onClick={() => setInputMode('link')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              inputMode === 'link' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600'
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[32px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              inputMode === 'link' ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-600'
             }`}
           >
-            Google Doc / Website Link
+            <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Doc / Web</span>
           </button>
         </div>
       </div>
@@ -322,7 +320,7 @@ export function BrandSourcesPanel({
       {panelFeedback && (
         <div
           role="status"
-          className={`p-3.5 rounded-lg border text-xs leading-relaxed flex flex-wrap items-center justify-between gap-3 ${
+          className={`p-3.5 rounded-xl border text-xs leading-relaxed flex flex-wrap items-center justify-between gap-3 ${
             panelFeedback.type === 'success'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
               : 'bg-red-50 border-red-200 text-red-900'
@@ -336,10 +334,10 @@ export function BrandSourcesPanel({
                 onApplySuggestedFields(lastSuggestedFields);
                 setLastSuggestedFields(null);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-950 bg-white border border-emerald-300 rounded-md hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 min-h-[36px] text-xs font-medium text-emerald-950 bg-white border border-emerald-300 rounded-lg hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ArrowDownToLine className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Brand ဖောင်အကွက်များထဲ ထပ်ဖြည့်မည်</span>
+              <span>ဖောင်ထဲဖြည့်မည်</span>
             </button>
           )}
         </div>
@@ -353,10 +351,10 @@ export function BrandSourcesPanel({
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          className={`border border-dashed rounded-xl p-6 text-center transition-colors ${
+          className={`border border-dashed rounded-2xl p-5 text-center transition-colors ${
             isDragging
-              ? 'border-[#C83E2B] bg-[#C83E2B]/[0.04]'
-              : 'border-zinc-300 bg-[#FAF9F6] hover:border-zinc-400'
+              ? 'border-[#B83324] bg-[#B83324]/[0.04]'
+              : 'border-zinc-300 bg-[#F8F7F5] hover:border-zinc-400'
           }`}
         >
           <input
@@ -368,60 +366,55 @@ export function BrandSourcesPanel({
             className="hidden"
           />
 
-          <div className="flex flex-col items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-white border border-zinc-200 flex items-center justify-center text-zinc-700">
+          <div className="flex flex-col items-center gap-2.5">
+            <div className="w-10 h-10 rounded-xl bg-white border border-zinc-200 flex items-center justify-center text-zinc-700">
               <Upload className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-sm font-medium text-zinc-900">
-                {isProcessing
-                  ? processingLabel
-                  : 'PDF, PNG သို့မဟုတ် JPEG ဖိုင်များကို ဤနေရာသို့ ဆွဲထည့်ပါ (သို့) ရွေးချယ်ပါ'}
-              </p>
-              <p className="text-xs text-zinc-500 mt-1">
-                တစ်ဖိုင်လျှင် 10MB အထိ · Catalog, Menu, Poster, Brochure များ တင်သွင်းနိုင်သည်
+              <p className="text-xs sm:text-sm font-medium text-zinc-900">
+                {isProcessing ? processingLabel : 'PDF, PNG, JPEG (Max 10MB)'}
               </p>
             </div>
             <button
               type="button"
               disabled={isProcessing}
               onClick={() => fileInputRef.current?.click()}
-              className="px-4 py-2 text-xs font-medium text-white bg-zinc-900 rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto px-5 min-h-[42px] sm:min-h-[36px] text-xs font-medium text-white bg-[#141416] rounded-xl hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
             >
-              {isProcessing ? 'ဖတ်ရှုနေသည်...' : 'ဖိုင်ရွေးချယ်မည်'}
+              {isProcessing ? 'ဖတ်ရှုနေ...' : 'ဖိုင်ရွေးမည်'}
             </button>
           </div>
         </div>
       ) : (
-        <div className="space-y-3 bg-[#FAF9F6] border border-zinc-200 rounded-xl p-5">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="space-y-3 bg-[#F8F7F5] border border-zinc-200/80 rounded-2xl p-4">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setLinkType('website')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] sm:min-h-[34px] text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
                 linkType === 'website'
-                  ? 'bg-zinc-900 text-white border-zinc-900'
+                  ? 'bg-[#141416] text-white border-[#141416]'
                   : 'bg-white text-zinc-700 border-zinc-300'
               }`}
             >
               <Globe className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Website Link</span>
+              <span>Website</span>
             </button>
             <button
               type="button"
               onClick={() => setLinkType('google_doc')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] sm:min-h-[34px] text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
                 linkType === 'google_doc'
-                  ? 'bg-zinc-900 text-white border-zinc-900'
+                  ? 'bg-[#141416] text-white border-[#141416]'
                   : 'bg-white text-zinc-700 border-zinc-300'
               }`}
             >
               <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Google Doc Link</span>
+              <span>Google Doc</span>
             </button>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="url"
               value={urlInput}
@@ -434,195 +427,153 @@ export function BrandSourcesPanel({
               }}
               placeholder={
                 linkType === 'google_doc'
-                  ? 'https://docs.google.com/document/d/... (Anyone with link ဖွင့်ထားပါ)'
-                  : 'https://yourbrandwebsite.com/about'
+                  ? 'https://docs.google.com/document/d/...'
+                  : 'https://yourwebsite.com'
               }
-              className="flex-1 px-3.5 py-2.5 text-sm bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C83E2B]/30 focus:border-[#C83E2B]"
+              className="flex-1 min-h-[44px] px-3.5 py-2 text-base sm:text-sm bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900"
             />
             <button
               type="button"
               disabled={isProcessing}
               onClick={() => void handleExtractLink()}
-              className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-xs font-medium text-white bg-[#C83E2B] rounded-lg hover:bg-[#B23322] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 px-5 min-h-[44px] text-xs font-medium text-white bg-[#B83324] rounded-xl hover:bg-[#9E2A1D] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
             >
               <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{isProcessing ? 'ဖတ်ရှုနေသည်...' : 'Link မှ Data ယူမည်'}</span>
+              <span>{isProcessing ? 'ဖတ်ရှုနေ...' : 'Data ယူမည်'}</span>
             </button>
           </div>
-          <p className="text-[11px] text-zinc-500">
-            Google Doc Link အသုံးပြုပါက Share settings တွင် &ldquo;Anyone with the link can view&rdquo;
-            ထားရှိပေးပါ။
-          </p>
+          {linkType === 'google_doc' && (
+            <p className="text-[11px] text-zinc-500">
+              Share → Anyone with the link ဖွင့်ထားပါ
+            </p>
+          )}
         </div>
       )}
 
       {/* Attached Sources List */}
-      <div className="space-y-3 pt-2">
-        <div className="flex items-center justify-between">
-          <h4 className="text-xs font-semibold text-zinc-800">
-            သိမ်းဆည်းထားသော ဖိုင်နှင့် Link များ ({sources.length})
-          </h4>
-        </div>
+      {sources.length > 0 && (
+        <div className="divide-y divide-zinc-200/80 border border-zinc-200/90 rounded-2xl overflow-hidden">
+          {sources.map((src) => {
+            const isExpanded = expandedSourceId === src.id;
+            const isEditing = editingSourceId === src.id;
+            const isPendingLocal = src.id.startsWith('local_src_');
 
-        {sources.length === 0 ? (
-          <p className="text-xs text-zinc-500 py-3 border-t border-zinc-100">
-            PDF, PNG, JPEG, Google Doc သို့မဟုတ် Website Link များ ထပ်ထည့်ထားခြင်း မရှိသေးပါ။
-          </p>
-        ) : (
-          <div className="divide-y divide-zinc-200 border border-zinc-200 rounded-xl overflow-hidden">
-            {sources.map((src) => {
-              const isExpanded = expandedSourceId === src.id;
-              const isEditing = editingSourceId === src.id;
-              const isPendingLocal = src.id.startsWith('local_src_');
-
-              return (
-                <div key={src.id} className="p-4 bg-white">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0 flex-1">
-                      <div className="w-8 h-8 rounded-lg bg-[#FAF9F6] border border-zinc-200 flex items-center justify-center text-zinc-700 shrink-0 mt-0.5">
-                        {src.sourceType === 'image' ? (
-                          <ImageIcon className="w-4 h-4" aria-hidden="true" />
-                        ) : src.sourceType === 'website' ? (
-                          <Globe className="w-4 h-4" aria-hidden="true" />
-                        ) : (
-                          <FileText className="w-4 h-4" aria-hidden="true" />
-                        )}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-zinc-900 truncate">{src.title}</p>
-                        <p className="text-xs text-zinc-500 mt-0.5 tabular-nums">
-                          {getSourceTypeLabel(src.sourceType)}
-                          {src.fileName ? ` · ${src.fileName}` : ''}
-                          {src.fileSizeBytes > 0 ? ` · ${formatBytes(src.fileSizeBytes)}` : ''}
-                          {' · '}
-                          {src.extractedContent.length} chars
-                          {' · '}
-                          {isPendingLocal ? 'Pending Save' : 'Saved in Firebase'}
-                        </p>
-                        {src.summary && (
-                          <p className="text-xs text-zinc-600 mt-2 leading-relaxed">{src.summary}</p>
-                        )}
-                      </div>
+            return (
+              <div key={src.id} className="p-3.5 sm:p-4 bg-white">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-9 h-9 rounded-xl bg-[#F8F7F5] border border-zinc-200 flex items-center justify-center text-zinc-700 shrink-0">
+                      {src.sourceType === 'image' ? (
+                        <ImageIcon className="w-4 h-4" aria-hidden="true" />
+                      ) : src.sourceType === 'website' ? (
+                        <Globe className="w-4 h-4" aria-hidden="true" />
+                      ) : (
+                        <FileText className="w-4 h-4" aria-hidden="true" />
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      {src.sourceUrl && (
-                        <a
-                          href={src.sourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-zinc-700 border border-zinc-200 rounded-lg hover:bg-zinc-50 transition-colors"
-                        >
-                          <span>Link ဖွင့်ရန်</span>
-                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setExpandedSourceId(isExpanded ? null : src.id)}
-                        className="px-2.5 py-1.5 text-xs font-medium text-zinc-700 border border-zinc-200 rounded-lg hover:bg-zinc-50 transition-colors cursor-pointer"
-                      >
-                        {isExpanded ? 'ပိတ်မည်' : 'အချက်အလက်ကြည့်မည်'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => startEditingSource(src)}
-                        aria-label="Edit source"
-                        className="p-1.5 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void onDeleteSource(src.id)}
-                        aria-label="Delete source"
-                        className="p-1.5 text-zinc-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-zinc-950 truncate">{src.title}</p>
+                      <p className="text-xs text-zinc-500 tabular-nums truncate">
+                        {getSourceTypeLabel(src.sourceType)}
+                        {src.fileSizeBytes > 0 ? ` · ${formatBytes(src.fileSizeBytes)}` : ''}
+                        {' · '}
+                        {src.extractedContent.length} chars
+                        {isPendingLocal ? ' · Pending' : ''}
+                      </p>
                     </div>
                   </div>
 
-                  {isExpanded && (
-                    <div className="mt-4 pt-4 border-t border-zinc-100">
-                      {isEditing ? (
-                        <div className="space-y-3">
-                          <div>
-                            <label className="block text-xs font-medium text-zinc-700 mb-1">
-                              ခေါင်းစဉ် (Title)
-                            </label>
-                            <input
-                              type="text"
-                              maxLength={FIELD_LIMITS.sourceTitle}
-                              value={editDraft.title}
-                              onChange={(e) => setEditDraft({ ...editDraft, title: e.target.value })}
-                              className="w-full px-3 py-2 text-xs bg-[#FAF9F6] border border-zinc-300 rounded-lg"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-medium text-zinc-700 mb-1">
-                              အကျဉ်းချုပ် (Summary)
-                            </label>
-                            <input
-                              type="text"
-                              maxLength={FIELD_LIMITS.sourceSummary}
-                              value={editDraft.summary}
-                              onChange={(e) => setEditDraft({ ...editDraft, summary: e.target.value })}
-                              className="w-full px-3 py-2 text-xs bg-[#FAF9F6] border border-zinc-300 rounded-lg"
-                            />
-                          </div>
-                          <div>
-                            <div className="flex items-center justify-between mb-1">
-                              <label className="text-xs font-medium text-zinc-700">
-                                ထုတ်ယူထားသော Brand Data စာသားများ
-                              </label>
-                              <span className="text-[11px] font-mono tabular-nums text-zinc-400">
-                                {editDraft.extractedContent.length}/{FIELD_LIMITS.extractedContent}
-                              </span>
-                            </div>
-                            <textarea
-                              rows={6}
-                              maxLength={FIELD_LIMITS.extractedContent}
-                              value={editDraft.extractedContent}
-                              onChange={(e) =>
-                                setEditDraft({ ...editDraft, extractedContent: e.target.value })
-                              }
-                              className="w-full px-3 py-2 text-xs bg-[#FAF9F6] border border-zinc-300 rounded-lg leading-relaxed"
-                            />
-                          </div>
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setEditingSourceId(null)}
-                              className="px-3 py-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-900 cursor-pointer"
-                            >
-                              မလုပ်တော့ပါ
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isUpdatingSource}
-                              onClick={() => void handleSaveSourceEdit(src.id)}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-zinc-900 rounded-lg hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
-                            >
-                              <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>{isUpdatingSource ? 'သိမ်းနေသည်...' : 'သိမ်းဆည်းမည်'}</span>
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="text-xs text-zinc-700 whitespace-pre-line leading-relaxed bg-[#FAF9F6] border border-zinc-200 rounded-lg p-4 max-h-72 overflow-y-auto">
-                          {src.extractedContent}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {src.sourceUrl && (
+                      <a
+                        href={src.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Open link"
+                        className="min-w-[36px] min-h-[36px] flex items-center justify-center text-zinc-600 border border-zinc-200 rounded-lg hover:bg-zinc-50 transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setExpandedSourceId(isExpanded ? null : src.id)}
+                      className="px-3 min-h-[36px] text-xs font-medium text-zinc-700 border border-zinc-200 rounded-lg hover:bg-zinc-50 transition-colors cursor-pointer"
+                    >
+                      {isExpanded ? 'ပိတ်' : 'ကြည့်'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startEditingSource(src)}
+                      aria-label="Edit source"
+                      className="min-w-[36px] min-h-[36px] flex items-center justify-center text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 rounded-lg transition-colors cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void onDeleteSource(src.id)}
+                      aria-label="Delete source"
+                      className="min-w-[36px] min-h-[36px] flex items-center justify-center text-zinc-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+
+                {isExpanded && (
+                  <div className="mt-3 pt-3 border-t border-zinc-100">
+                    {isEditing ? (
+                      <div className="space-y-3">
+                        <input
+                          type="text"
+                          maxLength={FIELD_LIMITS.sourceTitle}
+                          value={editDraft.title}
+                          onChange={(e) => setEditDraft({ ...editDraft, title: e.target.value })}
+                          placeholder="Title"
+                          className="w-full min-h-[42px] px-3 py-2 text-base sm:text-xs bg-[#F8F7F5] border border-zinc-300 rounded-xl"
+                        />
+                        <textarea
+                          rows={5}
+                          maxLength={FIELD_LIMITS.extractedContent}
+                          value={editDraft.extractedContent}
+                          onChange={(e) =>
+                            setEditDraft({ ...editDraft, extractedContent: e.target.value })
+                          }
+                          className="w-full px-3 py-2 text-base sm:text-xs bg-[#F8F7F5] border border-zinc-300 rounded-xl leading-relaxed"
+                        />
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingSourceId(null)}
+                            className="px-3 min-h-[36px] text-xs font-medium text-zinc-600 hover:text-zinc-900 cursor-pointer"
+                          >
+                            ပယ်ဖျက်
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isUpdatingSource}
+                            onClick={() => void handleSaveSourceEdit(src.id)}
+                            className="inline-flex items-center gap-1.5 px-4 min-h-[36px] text-xs font-medium text-white bg-[#141416] rounded-xl hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
+                          >
+                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{isUpdatingSource ? '...' : 'သိမ်းမည်'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-zinc-700 whitespace-pre-line leading-relaxed bg-[#F8F7F5] border border-zinc-200/80 rounded-xl p-3.5 max-h-64 overflow-y-auto">
+                        {src.extractedContent}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

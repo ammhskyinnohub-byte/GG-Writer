@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpRight, Check, Copy, Search, Star, Trash2 } from 'lucide-react';
+import { Archive, ArrowUpRight, Check, Copy, LogIn, Search, Star, Trash2 } from 'lucide-react';
 import type { BrandProfile, GeneratedContent } from '../types/studio';
 
 interface ContentLibraryProps {
@@ -53,39 +53,36 @@ export function ContentLibrary({
   };
 
   return (
-    <div className="max-w-[1380px] mx-auto px-4 sm:px-8 py-8 sm:py-10 space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-6 pb-6 border-b border-zinc-200">
-        <div>
-          <p className="text-xs font-medium text-[#C83E2B] mb-1.5">Saved Content Archive</p>
-          <h1 className="font-myanmar-serif text-2xl sm:text-3xl font-semibold text-zinc-900">
-            သိမ်းဆည်းထားသော Content များ ({contents.length})
+    <div className="max-w-[1380px] mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-zinc-200/90">
+        <div className="flex items-center gap-2.5">
+          <Archive className="w-5 h-5 text-[#B83324] shrink-0" aria-hidden="true" />
+          <h1 className="font-myanmar-serif text-xl sm:text-2xl font-semibold text-zinc-950">
+            သိမ်းထားသော Content များ ({contents.length})
           </h1>
-          <p className="text-sm text-zinc-600 mt-1">
-            ရေးသားသိမ်းဆည်းထားသမျှ မြန်မာ Content များကို ပြန်လည်ရှာဖွေခြင်း၊ Copy ကူးခြင်းနှင့်
-            စတူဒီယိုထဲသို့ ပြန်ဖွင့်ပြင်ဆင်ခြင်းများ ပြုလုပ်နိုင်ပါသည်။
-          </p>
         </div>
 
         {!isSignedIn && (
           <button
             type="button"
             onClick={onRequestSignIn}
-            className="px-4 py-2.5 text-xs font-medium text-white bg-zinc-900 rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 min-h-[42px] text-xs font-medium text-white bg-[#141416] rounded-xl hover:bg-zinc-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Cloud Library ကြည့်ရန် Google ဖြင့် ဝင်မည်
+            <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Google ဖြင့် ဝင်မည်</span>
           </button>
         )}
       </div>
 
       {/* Filters Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="inline-flex items-center gap-1 p-1 bg-zinc-100 rounded-lg border border-zinc-200">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 bg-zinc-200/60 rounded-xl border border-zinc-200/90 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setFilterMode('all')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                filterMode === 'all' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600'
+              className={`min-h-[38px] sm:min-h-[32px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                filterMode === 'all' ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-600'
               }`}
             >
               အားလုံး ({contents.length})
@@ -93,11 +90,12 @@ export function ContentLibrary({
             <button
               type="button"
               onClick={() => setFilterMode('favorites')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                filterMode === 'favorites' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-600'
+              className={`inline-flex items-center justify-center gap-1 min-h-[38px] sm:min-h-[32px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                filterMode === 'favorites' ? 'bg-white text-zinc-950 shadow-sm' : 'text-zinc-600'
               }`}
             >
-              အကြိုက်ဆုံး ({contents.filter((c) => c.isFavorite).length})
+              <Star className="w-3 h-3" aria-hidden="true" />
+              <span>({contents.filter((c) => c.isFavorite).length})</span>
             </button>
           </div>
 
@@ -105,7 +103,7 @@ export function ContentLibrary({
             aria-label="Filter by Brand"
             value={brandFilter}
             onChange={(e) => setBrandFilter(e.target.value)}
-            className="px-3 py-2 text-xs bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C83E2B]/30"
+            className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-3.5 py-2 text-base sm:text-xs bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900"
           >
             <option value="all">Brand အားလုံး</option>
             {brands.map((b) => (
@@ -116,47 +114,40 @@ export function ContentLibrary({
           </select>
         </div>
 
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full lg:w-72">
           <Search
-            className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"
+            className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2"
             aria-hidden="true"
           />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="ခေါင်းစဉ် သို့မဟုတ် စာသား ရှာဖွေရန်..."
-            className="w-full pl-9 pr-3.5 py-2 text-xs bg-white border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C83E2B]/30"
+            placeholder="ရှာဖွေရန်..."
+            className="w-full min-h-[44px] sm:min-h-[38px] pl-10 pr-3.5 py-2 text-base sm:text-xs bg-white border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900"
           />
         </div>
       </div>
 
       {/* Content Grid */}
       {filteredContents.length === 0 ? (
-        <div className="bg-white border border-zinc-200 rounded-xl p-10 text-center space-y-2">
-          <p className="text-sm font-semibold text-zinc-900">
-            သိမ်းဆည်းထားသော Content မတွေ့ရှိသေးပါ
-          </p>
-          <p className="text-xs text-zinc-500">
-            Content Studio တွင် စာသားအသစ်ရေးသားပြီး &ldquo;သိမ်းဆည်းမည်&rdquo; ကို နှိပ်ပါက ဤနေရာတွင်
-            ပေါ်လာပါမည်။
-          </p>
+        <div className="bg-white border border-zinc-200/90 rounded-2xl p-8 text-center shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <p className="text-xs text-zinc-500">သိမ်းဆည်းထားသော Content မရှိသေးပါ</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {filteredContents.map((item) => (
             <article
               key={item.id}
-              className="bg-white border border-zinc-200 rounded-xl p-6 flex flex-col justify-between gap-5"
+              className="bg-white border border-zinc-200/90 rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
             >
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs text-zinc-500 truncate">
-                      {item.brandNameSnapshot || 'General'} · {item.platform} · {item.writingStyle} ·{' '}
-                      {item.length}
+                      {item.brandNameSnapshot || 'General'} · {item.platform} · {item.length}
                     </p>
-                    <h2 className="text-base font-semibold text-zinc-900 mt-1 leading-snug">
+                    <h2 className="text-base font-semibold text-zinc-950 mt-0.5 leading-snug truncate">
                       {item.title}
                     </h2>
                   </div>
@@ -165,7 +156,7 @@ export function ContentLibrary({
                     type="button"
                     aria-label={item.isFavorite ? 'Remove from favorites' : 'Mark as favorite'}
                     onClick={() => onToggleFavorite(item.id, !item.isFavorite)}
-                    className={`p-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
+                    className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl transition-colors cursor-pointer shrink-0 ${
                       item.isFavorite
                         ? 'text-amber-500 bg-amber-50'
                         : 'text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100'
@@ -180,26 +171,26 @@ export function ContentLibrary({
                 </div>
 
                 {item.hook && (
-                  <p className="text-sm font-medium text-zinc-900 line-clamp-2">{item.hook}</p>
+                  <p className="text-sm font-medium text-zinc-900 line-clamp-2 leading-relaxed">{item.hook}</p>
                 )}
 
-                <p className="text-xs text-zinc-600 leading-relaxed line-clamp-4 whitespace-pre-line">
+                <p className="text-xs text-zinc-600 leading-relaxed line-clamp-3 whitespace-pre-line">
                   {item.body}
                 </p>
 
                 {item.hashtags?.length > 0 && (
-                  <p className="text-[11px] font-mono text-[#C83E2B] truncate">
+                  <p className="text-[11px] font-mono text-[#B83324] truncate">
                     {item.hashtags.join(' ')}
                   </p>
                 )}
               </div>
 
-              <div className="pt-4 border-t border-zinc-100 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
+              <div className="pt-3 border-t border-zinc-100 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => handleCopy(item)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 border border-zinc-300 rounded-lg hover:bg-zinc-50 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 min-h-[36px] text-xs font-medium text-zinc-700 border border-zinc-300 rounded-xl hover:bg-zinc-50 transition-colors cursor-pointer"
                   >
                     {copiedId === item.id ? (
                       <>
@@ -218,7 +209,7 @@ export function ContentLibrary({
                     type="button"
                     onClick={() => onDeleteContent(item.id)}
                     aria-label="Delete saved content"
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-zinc-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] text-xs font-medium text-zinc-500 hover:text-red-700 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -227,9 +218,9 @@ export function ContentLibrary({
                 <button
                   type="button"
                   onClick={() => onLoadIntoStudio(item)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#C83E2B] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 min-h-[36px] px-2 text-xs font-medium text-[#B83324] hover:underline whitespace-nowrap cursor-pointer"
                 >
-                  <span>Studio တွင် ပြန်ဖွင့်မည်</span>
+                  <span>Studio</span>
                   <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>

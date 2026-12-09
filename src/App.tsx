@@ -135,7 +135,17 @@ function StudioWorkspace() {
       setSourcesByBrand({});
       await loadUserWorkspace(signedInUser.uid);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Google Sign-In မအောင်မြင်ပါ။');
+      const rawMessage = err instanceof Error ? err.message : String(err || '');
+      if (rawMessage.includes('auth/unauthorized-domain')) {
+        const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        setAuthError(
+          `လက်ရှိ Domain (${currentHost}) ကို Firebase Authentication ထဲတွင် ခွင့်ပြုထားခြင်း (Authorized Domain) မရှိသေးပါ။ Firebase Console → Authentication → Settings → Authorized domains ထဲတွင် "${currentHost}" ကို ထည့်သွင်းပေးပါ။`
+        );
+      } else if (rawMessage.includes('auth/popup-closed-by-user')) {
+        setAuthError('Google Sign-In Window ကို ပိတ်လိုက်ပါသည်။ ထပ်မံကြိုးစားကြည့်ပါ။');
+      } else {
+        setAuthError(err instanceof Error ? err.message : 'Google Sign-In မအောင်မြင်ပါ။');
+      }
     }
   };
 

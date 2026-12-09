@@ -11,6 +11,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { postApiJson } from '../lib/api';
 import {
   FIELD_LIMITS,
   type BrandProfileInput,
@@ -137,21 +138,12 @@ export function BrandSourcesPanel({
         setProcessingLabel(`"${file.name}" မှ Brand Data များကို ဖတ်ရှုထုတ်ယူနေသည်...`);
         const base64Data = await readFileAsBase64(file);
 
-        const res = await fetch('/api/brand/extract-source', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sourceType,
-            fileName: file.name,
-            mimeType,
-            base64Data,
-          }),
+        const data = await postApiJson<ExtractedSourceResult>('/api/brand/extract-source', {
+          sourceType,
+          fileName: file.name,
+          mimeType,
+          base64Data,
         });
-
-        const data = (await res.json()) as ExtractedSourceResult & { error?: string };
-        if (!res.ok) {
-          throw new Error(data.error || `"${file.name}" ဖတ်ရှုမှု မအောင်မြင်ပါ။`);
-        }
 
         await onAddSource(
           {
@@ -213,19 +205,10 @@ export function BrandSourcesPanel({
     );
 
     try {
-      const res = await fetch('/api/brand/extract-source', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sourceType: detectedType,
-          url: trimmed,
-        }),
+      const data = await postApiJson<ExtractedSourceResult>('/api/brand/extract-source', {
+        sourceType: detectedType,
+        url: trimmed,
       });
-
-      const data = (await res.json()) as ExtractedSourceResult & { error?: string };
-      if (!res.ok) {
-        throw new Error(data.error || 'Link မှ အချက်အလက် ထုတ်ယူ၍ မရပါ။');
-      }
 
       await onAddSource(
         {

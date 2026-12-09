@@ -19,6 +19,7 @@ import {
   TONE_OPTIONS,
   WRITING_STYLE_OPTIONS,
 } from '../constants/writerOptions';
+import { postApiJson } from '../lib/api';
 import type {
   BrandProfile,
   BrandSource,
@@ -161,28 +162,19 @@ export function ContentStudio({
     setIsEditingDraft(false);
 
     try {
-      const response = await fetch('/api/content/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          brandProfile: activeBrand,
-          brandSources,
-          platform,
-          writingStyle,
-          tone,
-          topic: topic.trim(),
-          extraBrief: extraBrief.trim(),
-          length,
-          hashtags,
-          autoGenerateHashtags,
-          includeContactCta,
-        }),
+      const data = await postApiJson<DraftContentResult>('/api/content/generate', {
+        brandProfile: activeBrand,
+        brandSources,
+        platform,
+        writingStyle,
+        tone,
+        topic: topic.trim(),
+        extraBrief: extraBrief.trim(),
+        length,
+        hashtags,
+        autoGenerateHashtags,
+        includeContactCta,
       });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Content ရေးသားရာတွင် အမှားအယွင်း ဖြစ်ပေါ်နေပါသည်။');
-      }
 
       setDraft({
         title: data.title || topic.trim(),
@@ -209,24 +201,16 @@ export function ContentStudio({
     setStatusMessage(null);
 
     try {
-      const response = await fetch('/api/content/refine', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          brandProfile: activeBrand,
-          brandSources,
-          currentDraft: draft,
-          refineAction,
-          customInstruction,
-          writingStyle,
-          tone,
-          length,
-        }),
+      const data = await postApiJson<DraftContentResult>('/api/content/refine', {
+        brandProfile: activeBrand,
+        brandSources,
+        currentDraft: draft,
+        refineAction,
+        customInstruction,
+        writingStyle,
+        tone,
+        length,
       });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'ပြန်လည်ပြင်ဆင်မှု မအောင်မြင်ပါ။');
-      }
 
       setDraft({
         title: data.title || draft.title,
@@ -256,15 +240,10 @@ export function ContentStudio({
     setIsSuggestingTopics(true);
     setStatusMessage(null);
     try {
-      const response = await fetch('/api/brand/suggest-topics', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ brandProfile: activeBrand, brandSources }),
+      const data = await postApiJson<{ ideas?: TopicIdea[] }>('/api/brand/suggest-topics', {
+        brandProfile: activeBrand,
+        brandSources,
       });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Topic Idea ရှာဖွေမှု မအောင်မြင်ပါ။');
-      }
       setTopicIdeas(Array.isArray(data.ideas) ? data.ideas : []);
     } catch (err) {
       setStatusMessage({

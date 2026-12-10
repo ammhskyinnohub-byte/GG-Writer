@@ -312,6 +312,98 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CalendarEntry": {
+      "title": "CalendarEntry",
+      "description": "Scheduled Myanmar content calendar slot linked optionally to a BrandProfile and a GeneratedContent piece.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user who owns this calendar entry."
+        },
+        "brandProfileId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "ID of the referenced BrandProfile document, or empty string if general."
+        },
+        "brandNameSnapshot": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Snapshot of the brand name."
+        },
+        "scheduledDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Scheduled date in YYYY-MM-DD format."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Short descriptive title for the scheduled post."
+        },
+        "topic": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Topic or brief for the scheduled post."
+        },
+        "platform": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Target channel such as Facebook Post or TikTok / Reels Script."
+        },
+        "writingStyle": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Planned writing style."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["idea", "draft", "ready", "published"],
+          "description": "Current workflow status of the scheduled post."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional campaign notes or reminders."
+        },
+        "linkedContentId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional ID of a linked GeneratedContent document, or empty string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "brandProfileId",
+        "brandNameSnapshot",
+        "scheduledDate",
+        "title",
+        "topic",
+        "platform",
+        "writingStyle",
+        "status",
+        "notes",
+        "linkedContentId",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -338,6 +430,12 @@
         "$ref": "#/entities/GeneratedContent"
       },
       "description": "Saved Myanmar creative content library owned by individual users."
+    },
+    "/calendarEntries/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/CalendarEntry"
+      },
+      "description": "Scheduled content calendar entries owned by individual users."
     }
   }
 }

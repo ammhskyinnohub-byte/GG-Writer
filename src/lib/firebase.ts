@@ -29,6 +29,9 @@ import {
   type BrandProfileInput,
   type BrandSource,
   type BrandSourceInput,
+  type CalendarEntry,
+  type CalendarEntryInput,
+  type CalendarStatus,
   type ContentLength,
   type GeneratedContent,
 } from '../types/studio';
@@ -470,6 +473,136 @@ export async function deleteGeneratedContent(contentId: string): Promise<void> {
   const path = `generatedContents/${contentId}`;
   try {
     await deleteDoc(doc(db, 'generatedContents', contentId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+function normalizeCalendarDate(val: unknown): string {
+  if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val.trim())) {
+    return val.trim();
+  }
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function normalizeCalendarStatus(val: unknown): CalendarStatus {
+  if (val === 'draft' || val === 'ready' || val === 'published') return val;
+  return 'idea';
+}
+
+export async function fetchCalendarEntries(uid: string): Promise<CalendarEntry[]> {
+  const path = 'calendarEntries';
+  try {
+    const q = query(
+      collection(db, path),
+      where('ownerId', '==', uid),
+      limit(120)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<CalendarEntry, 'id'>),
+      }))
+      .sort((a, b) => {
+        const cmp = (a.scheduledDate || '').localeCompare(b.scheduledDate || '');
+        if (cmp !== 0) return cmp;
+        return toMillis(a.createdAt) - toMillis(b.createdAt);
+      });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createCalendarEntry(
+  uid: string,
+  input: CalendarEntryInput
+): Promise<CalendarEntry> {
+  const path = 'calendarEntries';
+  const title = clampString(input.title || input.topic, FIELD_LIMITS.title);
+  if (!title) {
+    throw new Error('Calendar ခေါင်းစဉ် ထည့်ပေးပါ။');
+  }
+  const scheduledDate = normalizeCalendarDate(input.scheduledDate);
+
+  try {
+    const docRef = await addDoc(collection(db, path), {
+      ownerId: uid,
+      brandProfileId: clampString(input.brandProfileId, 128),
+      brandNameSnapshot: clampString(input.brandNameSnapshot, FIELD_LIMITS.brandName),
+      scheduledDate,
+      title,
+      topic: clampString(input.topic, FIELD_LIMITS.topic),
+      platform: clampString(input.platform || 'Facebook Post', FIELD_LIMITS.platform),
+      writingStyle: clampString(input.writingStyle || 'Storytelling', FIELD_LIMITS.writingStyle),
+      status: normalizeCalendarStatus(input.status),
+      notes: clampString(input.notes, FIELD_LIMITS.calendarNotes),
+      linkedContentId: clampString(input.linkedContentId, 128),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    const createdSnap = await getDoc(docRef);
+    return {
+      id: docRef.id,
+      ...(createdSnap.data() as Omit<CalendarEntry, 'id'>),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateCalendarEntry(
+  entryId: string,
+  input: CalendarEntryInput
+): Promise<void> {
+  const path = `calendarEntries/${entryId}`;
+  const title = clampString(input.title || input.topic, FIELD_LIMITS.title);
+  if (!title) {
+    throw new Error('Calendar ခေါင်းစဉ် ထည့်ပေးပါ။');
+  }
+
+  try {
+    await updateDoc(doc(db, 'calendarEntries', entryId), {
+      brandProfileId: clampString(input.brandProfileId, 128),
+      brandNameSnapshot: clampString(input.brandNameSnapshot, FIELD_LIMITS.brandName),
+      scheduledDate: normalizeCalendarDate(input.scheduledDate),
+      title,
+      topic: clampString(input.topic, FIELD_LIMITS.topic),
+      platform: clampString(input.platform || 'Facebook Post', FIELD_LIMITS.platform),
+      writingStyle: clampString(input.writingStyle || 'Storytelling', FIELD_LIMITS.writingStyle),
+      status: normalizeCalendarStatus(input.status),
+      notes: clampString(input.notes, FIELD_LIMITS.calendarNotes),
+      linkedContentId: clampString(input.linkedContentId, 128),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateCalendarEntryStatus(
+  entryId: string,
+  status: CalendarStatus
+): Promise<void> {
+  const path = `calendarEntries/${entryId}`;
+  try {
+    await updateDoc(doc(db, 'calendarEntries', entryId), {
+      status: normalizeCalendarStatus(status),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteCalendarEntry(entryId: string): Promise<void> {
+  const path = `calendarEntries/${entryId}`;
+  try {
+    await deleteDoc(doc(db, 'calendarEntries', entryId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

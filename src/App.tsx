@@ -1,20 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { BrandKnowledgeHub } from './components/BrandKnowledgeHub';
+import { ContentCalendar } from './components/ContentCalendar';
 import { ContentLibrary } from './components/ContentLibrary';
 import { ContentStudio } from './components/ContentStudio';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { StudioHome } from './components/StudioHome';
+import { useTheme } from './hooks/useTheme';
 import {
   auth,
   createBrandProfile,
   createBrandSource,
+  createCalendarEntry,
   deleteBrandProfile,
   deleteBrandSource,
+  deleteCalendarEntry,
   deleteGeneratedContent,
   fetchBrandProfiles,
   fetchBrandSources,
+  fetchCalendarEntries,
   fetchGeneratedContents,
   saveGeneratedContent,
   signInWithGoogle,
@@ -23,6 +29,8 @@ import {
   toggleContentFavorite,
   updateBrandProfile,
   updateBrandSource,
+  updateCalendarEntry,
+  updateCalendarEntryStatus,
   updateGeneratedContentText,
 } from './lib/firebase';
 import type {
@@ -30,6 +38,9 @@ import type {
   BrandProfileInput,
   BrandSource,
   BrandSourceInput,
+  CalendarEntry,
+  CalendarEntryInput,
+  CalendarStatus,
   ContentLength,
   DraftContentResult,
   GeneratedContent,
@@ -37,26 +48,36 @@ import type {
 } from './types/studio';
 
 function StudioWorkspace() {
+  const { isDark, toggleTheme } = useTheme();
+
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<StudioTab>('studio');
+  const [activeTab, setActiveTab] = useState<StudioTab>('home');
   const [brands, setBrands] = useState<BrandProfile[]>([]);
   const [selectedBrandId, setSelectedBrandId] = useState<string>('');
   const [sourcesByBrand, setSourcesByBrand] = useState<Record<string, BrandSource[]>>({});
   const [contents, setContents] = useState<GeneratedContent[]>([]);
+  const [calendarEntries, setCalendarEntries] = useState<CalendarEntry[]>([]);
   const [loadedContent, setLoadedContent] = useState<GeneratedContent | null>(null);
+  const [loadedCalendarBrief, setLoadedCalendarBrief] = useState<CalendarEntry | null>(null);
+  const [quickPromptRequest, setQuickPromptRequest] = useState<{
+    id: number;
+    prompt: string;
+  } | null>(null);
 
   const [isSavingBrand, setIsSavingBrand] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const loadUserWorkspace = useCallback(async (uid: string) => {
-    const [loadedBrands, loadedContents] = await Promise.all([
+    const [loadedBrands, loadedContents, loadedCalendar] = await Promise.all([
       fetchBrandProfiles(uid),
       fetchGeneratedContents(uid),
+      fetchCalendarEntries(uid),
     ]);
     setBrands(loadedBrands);
     setContents(loadedContents);
+    setCalendarEntries(loadedCalendar);
     setSelectedBrandId((prev) => {
       if (prev && loadedBrands.some((b) => b.id === prev)) return prev;
       return loadedBrands[0]?.id || '';
@@ -133,6 +154,21 @@ function StudioWorkspace() {
           }
         }
       }
+      const localCalEntries = calendarEntries.filter((e) => e.id.startsWith('local_cal_'));
+      for (const entry of localCalEntries) {
+        await createCalendarEntry(signedInUser.uid, {
+          brandProfileId: entry.brandProfileId.startsWith('local_') ? '' : entry.brandProfileId,
+          brandNameSnapshot: entry.brandNameSnapshot,
+          scheduledDate: entry.scheduledDate,
+          title: entry.title,
+          topic: entry.topic,
+          platform: entry.platform,
+          writingStyle: entry.writingStyle,
+          status: entry.status,
+          notes: entry.notes,
+          linkedContentId: '',
+        });
+      }
       setSourcesByBrand({});
       await loadUserWorkspace(signedInUser.uid);
     } catch (err) {
@@ -156,6 +192,7 @@ function StudioWorkspace() {
     setSelectedBrandId('');
     setSourcesByBrand({});
     setContents([]);
+    setCalendarEntries([]);
   };
 
   const handleSaveBrand = async (
@@ -301,6 +338,7 @@ function StudioWorkspace() {
     length: ContentLength;
     draft: DraftContentResult;
     existingContentId?: string;
+    calendarEntryId?: string;
   }): Promise<string | void> => {
     if (!user) {
       await handleSignIn();
@@ -337,6 +375,25 @@ function StudioWorkspace() {
       body: payload.draft.body,
       cta: payload.draft.cta,
     });
+
+    if (payload.calendarEntryId && !payload.calendarEntryId.startsWith('local_cal_')) {
+      const targetEntry = calendarEntries.find((e) => e.id === payload.calendarEntryId);
+      if (targetEntry) {
+        await updateCalendarEntry(targetEntry.id, {
+          brandProfileId: targetEntry.brandProfileId,
+          brandNameSnapshot: targetEntry.brandNameSnapshot,
+          scheduledDate: targetEntry.scheduledDate,
+          title: targetEntry.title,
+          topic: targetEntry.topic,
+          platform: targetEntry.platform,
+          writingStyle: targetEntry.writingStyle,
+          status: targetEntry.status === 'published' ? 'published' : 'ready',
+          notes: targetEntry.notes,
+          linkedContentId: created.id,
+        });
+      }
+    }
+
     await loadUserWorkspace(user.uid);
     return created.id;
   };
@@ -355,10 +412,66 @@ function StudioWorkspace() {
     setContents((prev) => prev.filter((c) => c.id !== contentId));
   };
 
+  const handleCreateCalendarEntry = async (input: CalendarEntryInput): Promise<CalendarEntry> => {
+    if (user) {
+      const safeBrandId = input.brandProfileId.startsWith('local_') ? '' : input.brandProfileId;
+      const created = await createCalendarEntry(user.uid, {
+        ...input,
+        brandProfileId: safeBrandId,
+      });
+      setCalendarEntries((prev) =>
+        [...prev, created].sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate))
+      );
+      return created;
+    }
+    const localEntry: CalendarEntry = {
+      id: `local_cal_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      ownerId: 'local',
+      ...input,
+    };
+    setCalendarEntries((prev) =>
+      [...prev, localEntry].sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate))
+    );
+    return localEntry;
+  };
+
+  const handleUpdateCalendarEntry = async (entryId: string, input: CalendarEntryInput) => {
+    if (user && !entryId.startsWith('local_cal_')) {
+      const safeBrandId = input.brandProfileId.startsWith('local_') ? '' : input.brandProfileId;
+      await updateCalendarEntry(entryId, {
+        ...input,
+        brandProfileId: safeBrandId,
+      });
+      await loadUserWorkspace(user.uid);
+      return;
+    }
+    setCalendarEntries((prev) =>
+      prev
+        .map((e) => (e.id === entryId ? { ...e, ...input } : e))
+        .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate))
+    );
+  };
+
+  const handleUpdateCalendarStatus = async (entryId: string, status: CalendarStatus) => {
+    if (user && !entryId.startsWith('local_cal_')) {
+      await updateCalendarEntryStatus(entryId, status);
+    }
+    setCalendarEntries((prev) =>
+      prev.map((e) => (e.id === entryId ? { ...e, status } : e))
+    );
+  };
+
+  const handleDeleteCalendarEntry = async (entryId: string) => {
+    if (user && !entryId.startsWith('local_cal_')) {
+      await deleteCalendarEntry(entryId);
+    }
+    setCalendarEntries((prev) => prev.filter((e) => e.id !== entryId));
+  };
+
   const activeBrandSources = selectedBrandId ? sourcesByBrand[selectedBrandId] || [] : [];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F5F2] text-[#141416] pb-20 md:pb-0">
+    <div className="min-h-screen flex flex-col bg-[#F6F5F2] dark:bg-[#0B0A14] text-[#141416] dark:text-[#F4F3F8] studio-ambient-bg pb-24 md:pb-0 transition-colors duration-200">
       <Header
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -366,19 +479,55 @@ function StudioWorkspace() {
         authLoading={!authReady}
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
         brandCount={brands.length}
+        calendarCount={calendarEntries.length}
         libraryCount={contents.length}
       />
 
       {authError && (
         <div className="max-w-[1380px] mx-auto w-full px-4 sm:px-8 pt-4">
-          <div className="p-3.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-900 leading-relaxed">
+          <div className="p-3.5 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-500/30 rounded-xl text-xs text-red-900 dark:text-red-200 leading-relaxed">
             {authError}
           </div>
         </div>
       )}
 
       <main className="flex-1">
+        {activeTab === 'home' && (
+          <StudioHome
+            userName={user?.displayName || user?.email?.split('@')[0]}
+            brands={brands}
+            selectedBrandId={selectedBrandId}
+            contents={contents}
+            calendarEntries={calendarEntries}
+            onSelectBrand={setSelectedBrandId}
+            onQuickPromptSubmit={(promptText) => {
+              setQuickPromptRequest({ id: Date.now(), prompt: promptText });
+              setActiveTab('studio');
+            }}
+            onOpenWrite={() => setActiveTab('studio')}
+            onOpenRewrite={() => {
+              if (contents.length > 0) {
+                setLoadedContent(contents[0]);
+              }
+              setActiveTab('studio');
+            }}
+            onOpenBrands={() => setActiveTab('brands')}
+            onOpenCalendar={() => setActiveTab('calendar')}
+            onOpenLibrary={() => setActiveTab('library')}
+            onLoadContent={(content) => {
+              setLoadedContent(content);
+              setActiveTab('studio');
+            }}
+            onWriteFromCalendar={(entry) => {
+              setLoadedCalendarBrief(entry);
+              setActiveTab('studio');
+            }}
+          />
+        )}
+
         {activeTab === 'studio' && (
           <ContentStudio
             brands={brands}
@@ -389,6 +538,10 @@ function StudioWorkspace() {
             onSaveContent={handleSaveContent}
             loadedContent={loadedContent}
             onClearLoadedContent={() => setLoadedContent(null)}
+            loadedCalendarBrief={loadedCalendarBrief}
+            onClearLoadedCalendarBrief={() => setLoadedCalendarBrief(null)}
+            quickPromptRequest={quickPromptRequest}
+            onClearQuickPromptRequest={() => setQuickPromptRequest(null)}
             isSignedIn={Boolean(user)}
             onRequestSignIn={handleSignIn}
           />
@@ -415,6 +568,31 @@ function StudioWorkspace() {
           />
         )}
 
+        {activeTab === 'calendar' && (
+          <ContentCalendar
+            entries={calendarEntries}
+            brands={brands}
+            selectedBrandId={selectedBrandId}
+            brandSources={activeBrandSources}
+            contents={contents}
+            isSignedIn={Boolean(user)}
+            onSelectBrand={setSelectedBrandId}
+            onCreateEntry={handleCreateCalendarEntry}
+            onUpdateEntry={handleUpdateCalendarEntry}
+            onUpdateStatus={handleUpdateCalendarStatus}
+            onDeleteEntry={handleDeleteCalendarEntry}
+            onWriteInStudio={(entry) => {
+              setLoadedCalendarBrief(entry);
+              setActiveTab('studio');
+            }}
+            onLoadSavedContent={(content) => {
+              setLoadedContent(content);
+              setActiveTab('studio');
+            }}
+            onRequestSignIn={handleSignIn}
+          />
+        )}
+
         {activeTab === 'library' && (
           <ContentLibrary
             contents={contents}
@@ -431,9 +609,9 @@ function StudioWorkspace() {
         )}
       </main>
 
-      <footer className="border-t border-zinc-200/90 py-5 px-4 sm:px-8 mt-8">
-        <div className="max-w-[1380px] mx-auto flex items-center justify-between gap-4 text-xs text-zinc-500">
-          <span className="font-medium text-zinc-700">Kalaung Studio</span>
+      <footer className="border-t border-zinc-200/90 dark:border-white/[0.08] py-5 px-4 sm:px-8 mt-8">
+        <div className="max-w-[1380px] mx-auto flex items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">ကလောင်</span>
           <span>Myanmar Creative Content Studio</span>
         </div>
       </footer>

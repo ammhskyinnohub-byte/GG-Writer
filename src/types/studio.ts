@@ -30,6 +30,7 @@ export const FIELD_LIMITS = {
   maxUploadBytes: 10485760,
   sourceSummary: 1000,
   extractedContent: 15000,
+  calendarNotes: 1000,
 } as const;
 
 export interface BrandProfileInput {
@@ -108,4 +109,41 @@ export interface TopicIdea {
   recommendedStyle: string;
 }
 
-export type StudioTab = 'studio' | 'brands' | 'library';
+export type CalendarStatus = 'idea' | 'draft' | 'ready' | 'published';
+
+export interface CalendarEntryInput {
+  brandProfileId: string;
+  brandNameSnapshot: string;
+  scheduledDate: string;
+  title: string;
+  topic: string;
+  platform: string;
+  writingStyle: string;
+  status: CalendarStatus;
+  notes: string;
+  linkedContentId: string;
+}
+
+export interface CalendarEntry extends CalendarEntryInput {
+  id: string;
+  ownerId: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface CalendarPlanItem {
+  scheduledDate: string;
+  title: string;
+  topic: string;
+  platform: string;
+  writingStyle: string;
+  notes: string;
+}
+
+export type StudioTab = 'home' | 'studio' | 'brands' | 'calendar' | 'library';
+
+export function formatBrandOptionLabel(name: string, maxLength = 32): string {
+  const clean = (name || '').trim();
+  if (clean.length <= maxLength) return clean;
+  return `${clean.slice(0, maxLength - 1).trimEnd()}…`;
+}

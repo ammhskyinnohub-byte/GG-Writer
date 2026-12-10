@@ -667,6 +667,130 @@ Based on this saved Brand Knowledge Base and attached Brand Sources, suggest 5 s
   }
 });
 
+app.post('/api/calendar/plan', async (req, res) => {
+  try {
+    const {
+      brandProfile,
+      brandSources = [],
+      startDate,
+      days = 7,
+      campaignGoal = '',
+      platforms = [],
+    } = req.body ?? {};
+
+    const safeDays = Math.min(14, Math.max(3, Math.trunc(Number(days) || 7)));
+    const baseDate =
+      typeof startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(startDate.trim())
+        ? new Date(`${startDate.trim()}T00:00:00`)
+        : new Date();
+
+    const dateList: string[] = [];
+    for (let i = 0; i < safeDays; i++) {
+      const d = new Date(baseDate);
+      d.setDate(baseDate.getDate() + i);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      dateList.push(`${yyyy}-${mm}-${dd}`);
+    }
+
+    const allowedPlatforms = [
+      'Facebook Post',
+      'TikTok / Reels Script',
+      'Instagram Caption',
+      'Sales Ad Copy',
+      'Blog / Long Article',
+    ];
+    const selectedPlatforms = Array.isArray(platforms)
+      ? platforms.filter((p) => typeof p === 'string' && allowedPlatforms.includes(p))
+      : [];
+    const targetPlatforms =
+      selectedPlatforms.length > 0
+        ? selectedPlatforms
+        : ['Facebook Post', 'TikTok / Reels Script', 'Instagram Caption', 'Sales Ad Copy'];
+
+    const ai = getAiClient();
+    const brandBlock = buildBrandContextBlock(brandProfile, brandSources);
+
+    const response = await generateContentWithRetry(ai, {
+      contents: `${brandBlock}
+
+[CONTENT CALENDAR REQUEST]
+- Schedule Dates (${safeDays} days): ${dateList.join(', ')}
+- Allowed Platforms: ${targetPlatforms.join(', ')}
+- Allowed Writing Styles: Storytelling, AIDA Sales, Educational, Hook & Punchy, Problem-Solution, Poetic & Emotional
+- Campaign Theme / Focus: ${typeof campaignGoal === 'string' && campaignGoal.trim() ? campaignGoal.trim() : 'Balanced weekly mix of brand awareness, customer value, storytelling, and direct sales'}
+
+Generate exactly ${safeDays} scheduled Myanmar content calendar entries, one for each date listed above in order.
+Make titles short and clear in Burmese, topics specific and ready for copywriting, vary platforms and writing styles naturally across the week, and add a concise 1-line creative note in Burmese.`,
+      config: {
+        systemInstruction:
+          'You are a senior Myanmar social media strategist and editorial planner. Build realistic, high-converting content calendars in natural Burmese tailored to the provided Brand Knowledge Base.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            items: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  scheduledDate: {
+                    type: Type.STRING,
+                    description: 'Date in YYYY-MM-DD format.',
+                  },
+                  title: {
+                    type: Type.STRING,
+                    description: 'Short Burmese title for the calendar slot.',
+                  },
+                  topic: {
+                    type: Type.STRING,
+                    description: 'Detailed Burmese topic brief ready to send to the Content Writer.',
+                  },
+                  platform: {
+                    type: Type.STRING,
+                    description: 'One of the allowed platforms.',
+                  },
+                  writingStyle: {
+                    type: Type.STRING,
+                    description: 'One of the allowed writing styles.',
+                  },
+                  notes: {
+                    type: Type.STRING,
+                    description: 'Short 1-line Burmese note (visual idea, offer, or angle).',
+                  },
+                },
+                required: ['scheduledDate', 'title', 'topic', 'platform', 'writingStyle', 'notes'],
+              },
+            },
+          },
+          required: ['items'],
+        },
+      },
+    });
+
+    const rawText = (response.text ?? '{"items":[]}').trim();
+    const parsed = JSON.parse(rawText) as { items?: Array<Record<string, string>> };
+    const normalizedItems = (Array.isArray(parsed.items) ? parsed.items : [])
+      .slice(0, safeDays)
+      .map((item, idx) => ({
+        scheduledDate: dateList[idx] || dateList[0],
+        title: String(item?.title || '').trim().slice(0, 180) || `Day ${idx + 1} Content`,
+        topic: String(item?.topic || '').trim().slice(0, 480) || String(item?.title || ''),
+        platform: allowedPlatforms.includes(item?.platform)
+          ? item.platform
+          : targetPlatforms[idx % targetPlatforms.length],
+        writingStyle: String(item?.writingStyle || 'Storytelling').trim().slice(0, 80),
+        notes: String(item?.notes || '').trim().slice(0, 500),
+      }));
+
+    res.json({ items: normalizedItems });
+  } catch (error) {
+    console.error('Error in /api/calendar/plan:', error);
+    res.status(500).json({ error: formatGeminiError(error, 'Calendar planning failed.') });
+  }
+});
+
 // Always return JSON on unhandled Express errors (prevents plain-text 500s)
 app.use(
   (

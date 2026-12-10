@@ -63,6 +63,9 @@ const EMPTY_FORM: BrandProfileInput = {
   defaultHashtags: [],
 };
 
+const INPUT_CLASS =
+  'w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#F8F7F5] dark:bg-[#0D0C18] text-zinc-950 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-300 dark:border-white/[0.12] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#E2342D]/30 focus:border-[#E2342D]';
+
 export function BrandKnowledgeHub({
   brands,
   selectedBrandId,
@@ -288,11 +291,11 @@ export function BrandKnowledgeHub({
   return (
     <div className="max-w-[1380px] mx-auto px-4 sm:px-8 py-6 sm:py-8">
       {/* Compact Editorial Header */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-6 border-b border-zinc-200/90 items-stretch">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-6 border-b border-zinc-200/90 dark:border-white/[0.08] items-stretch">
         <div className="lg:col-span-8 flex flex-col justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium text-[#B83324] mb-1">Brand Knowledge Hub</p>
-            <h1 className="font-myanmar-serif text-2xl sm:text-3xl font-semibold text-zinc-950 leading-tight [text-wrap:balance]">
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-[#E2342D] leading-relaxed">Brand Knowledge Hub</p>
+            <h1 className="font-myanmar-serif text-2xl sm:text-3xl font-semibold text-zinc-950 dark:text-white leading-[1.65] [text-wrap:balance]">
               Brand Data များ ကြိုတင်သိမ်းဆည်းရန်
             </h1>
           </div>
@@ -301,7 +304,7 @@ export function BrandKnowledgeHub({
             <button
               type="button"
               onClick={handleCreateNew}
-              className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[42px] text-xs font-medium text-white bg-[#141416] rounded-xl hover:bg-zinc-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[42px] text-xs font-semibold text-white bg-gradient-to-r from-[#FF564F] to-[#C8231C] rounded-xl shadow-[0_6px_16px_rgba(226,52,45,0.35)] hover:brightness-110 transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>Brand အသစ်</span>
@@ -309,7 +312,7 @@ export function BrandKnowledgeHub({
             <button
               type="button"
               onClick={handleLoadSample}
-              className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[42px] text-xs font-medium text-zinc-700 bg-white border border-zinc-300 rounded-xl hover:bg-zinc-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[42px] text-xs font-medium text-zinc-700 dark:text-zinc-200 bg-white dark:bg-[#141322] border border-zinc-300 dark:border-white/[0.12] rounded-xl hover:bg-zinc-50 dark:hover:bg-white/[0.06] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <BookMarked className="w-4 h-4" aria-hidden="true" />
               <span>နမူနာဖြည့်</span>
@@ -318,7 +321,7 @@ export function BrandKnowledgeHub({
               <button
                 type="button"
                 onClick={onRequestSignIn}
-                className="inline-flex items-center gap-1.5 px-3 min-h-[42px] text-xs font-medium text-[#B83324] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 min-h-[42px] text-xs font-medium text-[#E2342D] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Google ဖြင့်သိမ်း</span>
@@ -328,18 +331,21 @@ export function BrandKnowledgeHub({
         </div>
 
         <div className="lg:col-span-4">
-          <div className="h-32 sm:h-40 lg:h-full min-h-[128px] rounded-2xl overflow-hidden border border-zinc-200/90 bg-zinc-100">
+          <div className="relative h-32 sm:h-40 lg:h-full min-h-[128px] rounded-2xl overflow-hidden border border-zinc-200/90 dark:border-white/[0.1] bg-zinc-100 dark:bg-[#141322]">
             {!imageFailed ? (
-              <img
-                src="/src/assets/images/brand_craft_showcase_1796824857434.jpg"
-                alt="Brand archive"
-                referrerPolicy="no-referrer"
-                onError={() => setImageFailed(true)}
-                className="w-full h-full object-cover"
-              />
+              <>
+                <img
+                  src="/src/assets/images/brand_craft_showcase_1796824857434.jpg"
+                  alt="Brand archive"
+                  referrerPolicy="no-referrer"
+                  onError={() => setImageFailed(true)}
+                  className="w-full h-full object-cover"
+                />
+                <div className="hidden dark:block absolute inset-0 bg-gradient-to-t from-[#0B0A14]/70 via-transparent to-transparent" />
+              </>
             ) : (
-              <div className="w-full h-full flex flex-col justify-end p-4 bg-gradient-to-br from-stone-100 to-stone-200">
-                <p className="font-display text-base font-semibold text-zinc-800">
+              <div className="w-full h-full flex flex-col justify-end p-4 bg-gradient-to-br from-stone-100 to-stone-200 dark:from-[#1A1830] dark:to-[#0D0C18]">
+                <p className="font-display text-base font-semibold text-zinc-800 dark:text-white">
                   Brand Voice Archive
                 </p>
               </div>
@@ -352,25 +358,25 @@ export function BrandKnowledgeHub({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 pt-6">
         {/* Saved Profiles List */}
         <aside className="lg:col-span-4 space-y-3">
-          <h2 className="text-xs font-semibold text-zinc-900">
+          <h2 className="text-xs font-semibold text-zinc-900 dark:text-zinc-200">
             Saved Brands ({brands.length})
           </h2>
 
           {brands.length === 0 ? (
-            <div className="bg-white border border-zinc-200/90 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-              <p className="text-xs text-zinc-500">သိမ်းထားသော Brand မရှိသေးပါ</p>
+            <div className="bg-white dark:bg-[#141322] border border-zinc-200/90 dark:border-white/[0.09] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">သိမ်းထားသော Brand မရှိသေးပါ</p>
             </div>
           ) : (
-            <div className="flex lg:flex-col gap-3 lg:gap-0 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0 snap-x no-scrollbar lg:bg-white lg:border lg:border-zinc-200/90 lg:rounded-2xl lg:divide-y lg:divide-zinc-200/80 lg:shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <div className="flex lg:flex-col gap-3 lg:gap-0 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0 snap-x no-scrollbar lg:bg-white dark:lg:bg-[#141322] lg:border lg:border-zinc-200/90 dark:lg:border-white/[0.09] lg:rounded-2xl lg:divide-y lg:divide-zinc-200/80 dark:lg:divide-white/[0.07] lg:shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
               {brands.map((brand) => {
                 const isSelected = editingId === brand.id;
                 return (
                   <div
                     key={brand.id}
-                    className={`min-w-[230px] sm:min-w-[260px] lg:min-w-0 snap-start rounded-2xl lg:rounded-none border lg:border-0 border-zinc-200/90 p-3.5 transition-colors ${
+                    className={`min-w-[230px] sm:min-w-[260px] lg:min-w-0 snap-start rounded-2xl lg:rounded-none border lg:border-0 p-3.5 transition-colors ${
                       isSelected
-                        ? 'bg-white lg:bg-[#B83324]/[0.04] border-[#B83324] lg:border-zinc-200'
-                        : 'bg-white hover:bg-zinc-50'
+                        ? 'bg-white dark:bg-[#1E1C32] lg:bg-[#E2342D]/[0.06] dark:lg:bg-[#E2342D]/[0.14] border-[#E2342D] dark:border-[#E2342D]'
+                        : 'bg-white dark:bg-[#141322] border-zinc-200/90 dark:border-white/[0.09] hover:bg-zinc-50 dark:hover:bg-white/[0.04]'
                     }`}
                   >
                     <button
@@ -382,23 +388,23 @@ export function BrandKnowledgeHub({
                       className="w-full text-left cursor-pointer"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-semibold text-zinc-950 leading-snug truncate">
+                        <p className="text-sm font-semibold text-zinc-950 dark:text-white leading-relaxed truncate">
                           {brand.brandName}
                         </p>
                         {isSelected && (
-                          <Check className="w-4 h-4 text-[#B83324] shrink-0" aria-hidden="true" />
+                          <Check className="w-4 h-4 text-[#E2342D] shrink-0" aria-hidden="true" />
                         )}
                       </div>
-                      <p className="text-xs text-zinc-500 mt-0.5 truncate">
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed truncate">
                         {brand.industry || 'General'}
                       </p>
                     </button>
 
-                    <div className="mt-2.5 pt-2 border-t border-zinc-100 flex items-center justify-end">
+                    <div className="mt-2.5 pt-2 border-t border-zinc-100 dark:border-white/[0.07] flex items-center justify-end">
                       <button
                         type="button"
                         onClick={() => onWriteWithBrand(brand.id)}
-                        className="inline-flex items-center gap-1 min-h-[30px] text-xs font-medium text-[#B83324] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 min-h-[30px] text-xs font-medium text-[#E2342D] hover:underline cursor-pointer"
                       >
                         <span>Content ရေးမည်</span>
                         <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -425,17 +431,17 @@ export function BrandKnowledgeHub({
 
           <form
             onSubmit={handleSubmit}
-            className="bg-white border border-zinc-200/90 rounded-2xl p-5 sm:p-7 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-5"
+            className="bg-white dark:bg-[#141322] border border-zinc-200/90 dark:border-white/[0.09] rounded-2xl p-5 sm:p-7 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:shadow-[0_18px_45px_-18px_rgba(0,0,0,0.65)] space-y-5"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200/80">
-              <h2 className="text-base font-semibold text-zinc-950">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200/80 dark:border-white/[0.08]">
+              <h2 className="text-base font-semibold text-zinc-950 dark:text-white">
                 {editingId ? 'Brand Data ပြင်ဆင်ရန်' : 'Brand Data ဖြည့်သွင်းရန်'}
               </h2>
               {editingId && (
                 <button
                   type="button"
                   onClick={() => onWriteWithBrand(editingId)}
-                  className="inline-flex items-center gap-1.5 px-3 min-h-[36px] text-xs font-medium text-[#B83324] border border-[#B83324]/30 rounded-xl hover:bg-[#B83324]/5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 min-h-[36px] text-xs font-medium text-[#E2342D] border border-[#E2342D]/35 rounded-xl hover:bg-[#E2342D]/10 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <span>Studio</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -448,8 +454,8 @@ export function BrandKnowledgeHub({
                 role="status"
                 className={`p-3.5 rounded-xl border text-xs leading-relaxed ${
                   feedback.type === 'success'
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                    : 'bg-red-50 border-red-200 text-red-900'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
+                    : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-500/30 text-red-900 dark:text-red-200'
                 }`}
               >
                 {feedback.text}
@@ -460,7 +466,7 @@ export function BrandKnowledgeHub({
               <div>
                 <label
                   htmlFor="brandName"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 mb-1.5"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-1.5"
                 >
                   <Tag className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
                   <span>Brand အမည် *</span>
@@ -473,14 +479,14 @@ export function BrandKnowledgeHub({
                   value={form.brandName}
                   onChange={(e) => setForm({ ...form, brandName: e.target.value })}
                   placeholder="ဥပမာ - Shwe Yi Tea"
-                  className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900"
+                  className={`${INPUT_CLASS} min-h-[44px] py-2`}
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="industry"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 mb-1.5"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-1.5"
                 >
                   <Briefcase className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
                   <span>Industry</span>
@@ -492,7 +498,7 @@ export function BrandKnowledgeHub({
                   value={form.industry}
                   onChange={(e) => setForm({ ...form, industry: e.target.value })}
                   placeholder="Skincare, Cafe, Fashion..."
-                  className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900"
+                  className={`${INPUT_CLASS} min-h-[44px] py-2`}
                 />
               </div>
             </div>
@@ -500,7 +506,7 @@ export function BrandKnowledgeHub({
             <div>
               <label
                 htmlFor="brandStory"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 mb-1.5"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-1.5"
               >
                 <BookOpen className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
                 <span>Brand Story</span>
@@ -512,14 +518,14 @@ export function BrandKnowledgeHub({
                 value={form.brandStory}
                 onChange={(e) => setForm({ ...form, brandStory: e.target.value })}
                 placeholder="လုပ်ငန်းနောက်ခံနှင့် ရည်ရွယ်ချက်..."
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900 leading-relaxed"
+                className={`${INPUT_CLASS} leading-relaxed`}
               />
             </div>
 
             <div>
               <label
                 htmlFor="targetAudience"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 mb-1.5"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-1.5"
               >
                 <Users className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
                 <span>Target Customers</span>
@@ -531,14 +537,14 @@ export function BrandKnowledgeHub({
                 value={form.targetAudience}
                 onChange={(e) => setForm({ ...form, targetAudience: e.target.value })}
                 placeholder="ရုံးဝန်ထမ်းများ၊ အိမ်ရှင်မများ၊ B2B..."
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900 leading-relaxed"
+                className={`${INPUT_CLASS} leading-relaxed`}
               />
             </div>
 
             <div>
               <label
                 htmlFor="productsAndUsp"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 mb-1.5"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-1.5"
               >
                 <Package className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
                 <span>Products &amp; USP</span>
@@ -550,7 +556,7 @@ export function BrandKnowledgeHub({
                 value={form.productsAndUsp}
                 onChange={(e) => setForm({ ...form, productsAndUsp: e.target.value })}
                 placeholder="ကုန်ပစ္စည်းများနှင့် အဓိက အားသာချက်..."
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900 leading-relaxed"
+                className={`${INPUT_CLASS} leading-relaxed`}
               />
             </div>
 
@@ -558,7 +564,7 @@ export function BrandKnowledgeHub({
               <div>
                 <label
                   htmlFor="pricingAndOffers"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 mb-1.5"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-1.5"
                 >
                   <Percent className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
                   <span>Pricing &amp; Promo</span>
@@ -570,14 +576,14 @@ export function BrandKnowledgeHub({
                   value={form.pricingAndOffers}
                   onChange={(e) => setForm({ ...form, pricingAndOffers: e.target.value })}
                   placeholder="ဈေးနှုန်း၊ Discount, Delivery..."
-                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900 leading-relaxed"
+                  className={`${INPUT_CLASS} leading-relaxed`}
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="contactAndCta"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 mb-1.5"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-1.5"
                 >
                   <Phone className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
                   <span>Contact &amp; CTA</span>
@@ -589,7 +595,7 @@ export function BrandKnowledgeHub({
                   value={form.contactAndCta}
                   onChange={(e) => setForm({ ...form, contactAndCta: e.target.value })}
                   placeholder="ဖုန်းနံပါတ်၊ လိပ်စာ၊ Messenger..."
-                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900 leading-relaxed"
+                  className={`${INPUT_CLASS} leading-relaxed`}
                 />
               </div>
             </div>
@@ -597,7 +603,7 @@ export function BrandKnowledgeHub({
             <div>
               <label
                 htmlFor="voiceGuidelines"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 mb-1.5"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-1.5"
               >
                 <MessageSquare className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
                 <span>Voice Guidelines</span>
@@ -609,7 +615,7 @@ export function BrandKnowledgeHub({
                 value={form.voiceGuidelines}
                 onChange={(e) => setForm({ ...form, voiceGuidelines: e.target.value })}
                 placeholder="သုံးနှုန်းလိုသော စကားလုံး / ရှောင်ရန်..."
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900 leading-relaxed"
+                className={`${INPUT_CLASS} leading-relaxed`}
               />
             </div>
 
@@ -617,7 +623,7 @@ export function BrandKnowledgeHub({
             <div>
               <label
                 htmlFor="brandHashtagInput"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 mb-1.5"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200 mb-1.5"
               >
                 <Hash className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
                 <span>Default #Hashtags</span>
@@ -635,13 +641,13 @@ export function BrandKnowledgeHub({
                     }
                   }}
                   placeholder="#YourBrand"
-                  className="flex-1 min-h-[44px] sm:min-h-[40px] px-3.5 py-2 text-base sm:text-sm bg-[#F8F7F5] border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/15 focus:border-zinc-900"
+                  className={`flex-1 min-h-[44px] sm:min-h-[40px] ${INPUT_CLASS}`}
                 />
                 <button
                   type="button"
                   aria-label="Add hashtag"
                   onClick={handleAddHashtag}
-                  className="inline-flex items-center justify-center w-11 min-h-[44px] sm:min-h-[40px] text-zinc-800 bg-zinc-100 border border-zinc-300 rounded-xl hover:bg-zinc-200 transition-colors shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center w-11 min-h-[44px] sm:min-h-[40px] text-zinc-800 dark:text-zinc-200 bg-zinc-100 dark:bg-[#1E1C30] border border-zinc-300 dark:border-white/[0.12] rounded-xl hover:bg-zinc-200 dark:hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -654,7 +660,7 @@ export function BrandKnowledgeHub({
                       key={tag}
                       type="button"
                       onClick={() => handleRemoveHashtag(tag)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono text-zinc-700 bg-zinc-100 border border-zinc-200 rounded-lg hover:bg-red-50 hover:text-red-700 hover:border-red-200 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono text-zinc-700 dark:text-zinc-200 bg-zinc-100 dark:bg-[#1E1C30] border border-zinc-200 dark:border-white/[0.1] rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 hover:text-red-700 dark:hover:text-red-300 transition-colors cursor-pointer"
                     >
                       <span>{tag}</span>
                       <X className="w-3 h-3" aria-hidden="true" />
@@ -664,14 +670,14 @@ export function BrandKnowledgeHub({
               )}
             </div>
 
-            <div className="pt-4 border-t border-zinc-200/80 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+            <div className="pt-4 border-t border-zinc-200/80 dark:border-white/[0.08] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 {editingId && (
                   <button
                     type="button"
                     onClick={handleDelete}
                     disabled={isSaving}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[44px] sm:min-h-[40px] text-xs font-medium text-red-700 hover:bg-red-50 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[44px] sm:min-h-[40px] text-xs font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>ဖျက်မည်</span>
@@ -682,7 +688,7 @@ export function BrandKnowledgeHub({
               <button
                 type="submit"
                 disabled={isSaving}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 min-h-[46px] sm:min-h-[42px] text-sm font-medium text-white bg-[#B83324] rounded-xl hover:bg-[#9E2A1D] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 min-h-[46px] sm:min-h-[42px] text-sm font-semibold text-white bg-gradient-to-r from-[#FF564F] to-[#C8231C] rounded-xl shadow-[0_8px_20px_-6px_rgba(226,52,45,0.45)] hover:brightness-110 transition-all whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
               >
                 <Check className="w-4 h-4" aria-hidden="true" />
                 <span>

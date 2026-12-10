@@ -39,6 +39,12 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/brandProfiles/$(profileId)).data.ownerId == request.auth.uid;
     }
 
+    function isGeneratedContentOwner(contentId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/generatedContents/$(contentId))
+        && get(/databases/$(database)/documents/generatedContents/$(contentId)).data.ownerId == request.auth.uid;
+    }
+
     // Entity Validation Blueprints
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
@@ -182,6 +188,48 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidCalendarEntry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'brandProfileId', 'brandNameSnapshot', 'scheduledDate',
+          'title', 'topic', 'platform', 'writingStyle', 'status', 'notes',
+          'linkedContentId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'brandProfileId', 'brandNameSnapshot', 'scheduledDate',
+          'title', 'topic', 'platform', 'writingStyle', 'status', 'notes',
+          'linkedContentId', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.brandProfileId is string
+        && data.brandProfileId.size() <= 128
+        && (data.brandProfileId == '' || isValidId(data.brandProfileId))
+        && data.brandNameSnapshot is string
+        && data.brandNameSnapshot.size() <= 120
+        && data.scheduledDate is string
+        && data.scheduledDate.size() == 10
+        && data.scheduledDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.topic is string
+        && data.topic.size() <= 500
+        && data.platform is string
+        && data.platform.size() <= 60
+        && data.writingStyle is string
+        && data.writingStyle.size() <= 80
+        && data.status is string
+        && data.status in ['idea', 'draft', 'ready', 'published']
+        && data.notes is string
+        && data.notes.size() <= 1000
+        && data.linkedContentId is string
+        && data.linkedContentId.size() <= 128
+        && (data.linkedContentId == '' || isValidId(data.linkedContentId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Users Collection (PII strictly isolated per user)
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -294,6 +342,54 @@ service cloud.firestore {
         );
       allow delete: if isVerifiedUser()
         && isValidId(contentId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Scheduled Content Calendar Entries
+    match /calendarEntries/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidCalendarEntry(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().brandProfileId == '' ||
+          isBrandProfileOwner(incoming().brandProfileId)
+        )
+        && (
+          incoming().linkedContentId == '' ||
+          isGeneratedContentOwner(incoming().linkedContentId)
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(entryId)
+        && existing().ownerId == request.auth.uid
+        && isValidCalendarEntry(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().brandProfileId == '' ||
+          incoming().brandProfileId == existing().brandProfileId ||
+          isBrandProfileOwner(incoming().brandProfileId)
+        )
+        && (
+          incoming().linkedContentId == '' ||
+          incoming().linkedContentId == existing().linkedContentId ||
+          isGeneratedContentOwner(incoming().linkedContentId)
+        )
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'brandProfileId', 'brandNameSnapshot', 'scheduledDate',
+            'title', 'topic', 'platform', 'writingStyle',
+            'status', 'notes', 'linkedContentId', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['scheduledDate', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(entryId)
         && existing().ownerId == request.auth.uid;
     }
   }

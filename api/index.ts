@@ -17,15 +17,20 @@ app.use((req, _res, next) => {
   next();
 });
 
-function getAiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
+function getAiClient(req?: express.Request): GoogleGenAI {
+  const customKey = req?.headers?.['x-gemini-api-key'];
+  const resolvedKey =
+    typeof customKey === 'string' && customKey.trim().length > 0
+      ? customKey.trim()
+      : undefined;
+
+  if (!resolvedKey) {
     throw new Error(
-      'GEMINI_API_KEY ထည့်သွင်းထားခြင်း မရှိသေးပါ။ Vercel Project Settings → Environments (သို့မဟုတ် Secrets) တွင် GEMINI_API_KEY ကို ထည့်သွင်းပြီး Redeploy လုပ်ပေးပါ။'
+      'ကျေးဇူးပြု၍ Header ညာဘက်ထောင့်ရှိ "API Key" ခလုတ်ကို နှိပ်၍ သင့်ကိုယ်ပိုင် Gemini API Key ကို ထည့်သွင်းပေးပါ။'
     );
   }
   return new GoogleGenAI({
-    apiKey,
+    apiKey: resolvedKey,
     httpOptions: {
       headers: {
         'User-Agent': 'aistudio-build',
@@ -55,7 +60,7 @@ function formatGeminiError(error: unknown, fallbackMessage: string): string {
     return 'AI အသုံးပြုမှု Limit ယာယီပြည့်သွားပါသဖြင့် ခေတ္တစောင့်ပြီး ထပ်မံကြိုးစားကြည့်ပါ (သို့မဟုတ်) Environment Variables / Secrets တွင် API Key Quota ကို စစ်ဆေးပါ။';
   }
   if (raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID') || raw.includes('403')) {
-    return 'Gemini API Key အတည်ပြုမှု မအောင်မြင်ပါ။ Environment Variables (သို့မဟုတ် Secrets) တွင် GEMINI_API_KEY ကို စစ်ဆေးပေးပါ။';
+    return 'Gemini API Key အတည်ပြုမှု မအောင်မြင်ပါ။ သင့်ကိုယ်ပိုင် API Key မှန်ကန်ကြောင်း ပြန်လည်စစ်ဆေးပေးပါ။';
   }
   return raw || fallbackMessage;
 }
@@ -303,8 +308,9 @@ const CONTENT_RESPONSE_SCHEMA = {
   required: ['title', 'hook', 'body', 'cta', 'hashtags', 'writerNote'],
 };
 
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, hasApiKey: Boolean(process.env.GEMINI_API_KEY) });
+app.get('/api/health', (req, res) => {
+  const customKey = req?.headers?.['x-gemini-api-key'];
+  res.json({ ok: true, hasApiKey: typeof customKey === 'string' && customKey.trim().length > 0 });
 });
 
 app.post('/api/brand/extract-source', async (req, res) => {
@@ -316,7 +322,7 @@ app.post('/api/brand/extract-source', async (req, res) => {
       return;
     }
 
-    const ai = getAiClient();
+    const ai = getAiClient(req);
 
     if (sourceType === 'pdf' || sourceType === 'image') {
       const allowedMimes =
@@ -509,7 +515,7 @@ app.post('/api/content/generate', async (req, res) => {
       return;
     }
 
-    const ai = getAiClient();
+    const ai = getAiClient(req);
     const brandBlock = buildBrandContextBlock(brandProfile, brandSources);
     const cleanUserHashtags = Array.isArray(hashtags)
       ? hashtags
@@ -581,7 +587,7 @@ app.post('/api/content/refine', async (req, res) => {
       custom: customInstruction.trim() || 'Improve clarity, flow, and emotional resonance in natural Burmese.',
     };
 
-    const ai = getAiClient();
+    const ai = getAiClient(req);
     const brandBlock = buildBrandContextBlock(brandProfile, brandSources);
 
     const prompt = `${brandBlock}
@@ -627,7 +633,7 @@ Produce the improved Myanmar content version keeping saved Brand data accurate.`
 app.post('/api/brand/suggest-topics', async (req, res) => {
   try {
     const { brandProfile, brandSources = [] } = req.body ?? {};
-    const ai = getAiClient();
+    const ai = getAiClient(req);
     const brandBlock = buildBrandContextBlock(brandProfile, brandSources);
 
     const response = await generateContentWithRetry(ai, {
@@ -709,7 +715,7 @@ app.post('/api/calendar/plan', async (req, res) => {
         ? selectedPlatforms
         : ['Facebook Post', 'TikTok / Reels Script', 'Instagram Caption', 'Sales Ad Copy'];
 
-    const ai = getAiClient();
+    const ai = getAiClient(req);
     const brandBlock = buildBrandContextBlock(brandProfile, brandSources);
 
     const response = await generateContentWithRetry(ai, {

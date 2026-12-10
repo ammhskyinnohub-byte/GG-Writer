@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { BrandKnowledgeHub } from './components/BrandKnowledgeHub';
+import { ApiKeyModal } from './components/ApiKeyModal';
 import { ContentCalendar } from './components/ContentCalendar';
 import { ContentLibrary } from './components/ContentLibrary';
 import { ContentStudio } from './components/ContentStudio';
@@ -67,6 +68,7 @@ function StudioWorkspace() {
   } | null>(null);
 
   const [isSavingBrand, setIsSavingBrand] = useState(false);
+  const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const loadUserWorkspace = useCallback(async (uid: string) => {
@@ -481,9 +483,15 @@ function StudioWorkspace() {
         onSignOut={handleSignOut}
         isDark={isDark}
         onToggleTheme={toggleTheme}
+        onOpenApiKeyModal={() => setIsApiKeyModalOpen(true)}
         brandCount={brands.length}
         calendarCount={calendarEntries.length}
         libraryCount={contents.length}
+      />
+
+      <ApiKeyModal
+        isOpen={isApiKeyModalOpen}
+        onClose={() => setIsApiKeyModalOpen(false)}
       />
 
       {authError && (

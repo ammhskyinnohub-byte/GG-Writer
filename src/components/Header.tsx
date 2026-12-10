@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarDays,
   Home,
+  KeyRound,
   LogIn,
   LogOut,
   Moon,
@@ -22,6 +23,7 @@ interface HeaderProps {
   onSignOut: () => void;
   isDark: boolean;
   onToggleTheme: () => void;
+  onOpenApiKeyModal: () => void;
   brandCount: number;
   calendarCount: number;
   libraryCount: number;
@@ -36,6 +38,7 @@ export function Header({
   onSignOut,
   isDark,
   onToggleTheme,
+  onOpenApiKeyModal,
   brandCount,
   calendarCount,
   libraryCount,
@@ -47,12 +50,12 @@ export function Header({
     count?: number;
     icon: typeof Home;
   }> = [
-    { id: 'home', label: 'ပင်မ', mobileLabel: 'ပင်မ', icon: Home },
-    { id: 'studio', label: 'ရေးမည်', mobileLabel: 'ရေးမည်', icon: PenTool },
+    { id: 'home', label: 'Home', mobileLabel: 'Home', icon: Home },
+    { id: 'studio', label: 'Write', mobileLabel: 'Write', icon: PenTool },
     {
       id: 'brands',
       label: 'Brand Data',
-      mobileLabel: 'Brand',
+      mobileLabel: 'Brands',
       count: brandCount > 0 ? brandCount : undefined,
       icon: BookOpen,
     },
@@ -65,8 +68,8 @@ export function Header({
     },
     {
       id: 'library',
-      label: 'သိမ်းထားစာ',
-      mobileLabel: 'သိမ်းစာ',
+      label: 'Library',
+      mobileLabel: 'Library',
       count: libraryCount > 0 ? libraryCount : undefined,
       icon: Archive,
     },
@@ -127,7 +130,7 @@ export function Header({
             })}
           </nav>
 
-          {/* Zone 3: Theme Toggle + Install App + Account action */}
+          {/* Zone 3: Theme Toggle + API Key + Install App + Account action */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -141,6 +144,17 @@ export function Header({
               ) : (
                 <Moon className="w-4 h-4 text-zinc-700" aria-hidden="true" />
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenApiKeyModal}
+              aria-label="Gemini API Key Settings"
+              title="ကိုယ်ပိုင် Gemini API Key ထည့်ရန်"
+              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-white dark:bg-[#161526] border border-zinc-200 dark:border-white/[0.1] text-zinc-700 dark:text-zinc-200 hover:border-[#E2342D]/50 dark:hover:border-[#E2342D]/50 hover:text-[#E2342D] transition-colors shrink-0 cursor-pointer text-xs font-medium"
+            >
+              <KeyRound className="w-4 h-4 text-[#E2342D]" aria-hidden="true" />
+              <span className="hidden sm:inline">API Key</span>
             </button>
 
             <PWAInstallButton />

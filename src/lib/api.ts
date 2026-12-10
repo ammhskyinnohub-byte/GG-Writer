@@ -1,7 +1,20 @@
 export async function postApiJson<T>(url: string, payload: unknown): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+
+  try {
+    const customKey = localStorage.getItem('kalaung_custom_gemini_key');
+    if (customKey && customKey.trim().length > 0) {
+      headers['x-gemini-api-key'] = customKey.trim();
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(payload),
   });
 
@@ -25,7 +38,7 @@ export async function postApiJson<T>(url: string, payload: unknown): Promise<T> 
     }
     if (rawText.includes('A server error has occurred') || response.status >= 500) {
       throw new Error(
-        'Server ချိတ်ဆက်မှု အမှားအယွင်း ဖြစ်နေပါသည်။ Environment Variables တွင် GEMINI_API_KEY ထည့်ထားခြင်း ရှိ/မရှိ စစ်ဆေးပြီး Redeploy လုပ်ပေးပါ။'
+        'Server ချိတ်ဆက်မှု အမှားအယွင်း ဖြစ်နေပါသည်။ သင့်ကိုယ်ပိုင် API Key မှန်ကန်မှု ရှိ/မရှိ စစ်ဆေးပါ။'
       );
     }
     throw new Error(`API တောင်းဆိုမှု မအောင်မြင်ပါ (${response.status})။`);

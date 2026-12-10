@@ -1,6 +1,7 @@
 import type { User } from 'firebase/auth';
 import { Archive, BookOpen, LogIn, LogOut, PenTool } from 'lucide-react';
 import type { StudioTab } from '../types/studio';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   activeTab: StudioTab;
@@ -94,8 +95,10 @@ export function Header({
             })}
           </nav>
 
-          {/* Zone 3: Single primary account action */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Zone 3: Install App + Account action */}
+          <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton />
+
             {authLoading ? (
               <span className="text-xs text-zinc-400 whitespace-nowrap shrink-0">...</span>
             ) : user ? (

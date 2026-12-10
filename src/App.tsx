@@ -5,6 +5,7 @@ import { ContentLibrary } from './components/ContentLibrary';
 import { ContentStudio } from './components/ContentStudio';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import {
   auth,
   createBrandProfile,
@@ -436,6 +437,8 @@ function StudioWorkspace() {
           <span>Myanmar Creative Content Studio</span>
         </div>
       </footer>
+
+      <OfflineIndicator />
     </div>
   );
 }

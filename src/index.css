@@ -65,8 +65,68 @@ html.dark .studio-ambient-bg {
   display: none;
 }
 
+@keyframes kalaungShimmerSweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes kalaungNibFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-3deg);
+  }
+  50% {
+    transform: translate3d(3px, -2px, 0) rotate(3deg);
+  }
+}
+
+.kalaung-shimmer-line {
+  position: relative;
+  overflow: hidden;
+}
+
+.kalaung-shimmer-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(226, 52, 45, 0.14) 45%,
+    rgba(255, 255, 255, 0.35) 50%,
+    rgba(226, 52, 45, 0.14) 55%,
+    transparent 100%
+  );
+  animation: kalaungShimmerSweep 1.85s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+html.dark .kalaung-shimmer-line::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 86, 79, 0.14) 45%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 86, 79, 0.14) 55%,
+    transparent 100%
+  );
+}
+
+.kalaung-nib-float {
+  animation: kalaungNibFloat 2.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .kalaung-shimmer-line::after,
+  .kalaung-nib-float {
+    animation: none !important;
   }
 }

@@ -614,7 +614,7 @@ export function BrandKnowledgeHub({
                 maxLength={FIELD_LIMITS.voiceGuidelines}
                 value={form.voiceGuidelines}
                 onChange={(e) => setForm({ ...form, voiceGuidelines: e.target.value })}
-                placeholder="သုံးနှုန်းလိုသော စကားလုံး / ရှောင်ရန်..."
+                placeholder="Brand ၏ စကားပြောဟန် / သုံးနှုန်းလိုသော စကားလုံး / ရှောင်ရန်..."
                 className={`${INPUT_CLASS} leading-relaxed`}
               />
             </div>

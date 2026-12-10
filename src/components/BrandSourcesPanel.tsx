@@ -21,8 +21,11 @@ import {
   type ExtractedSourceResult,
 } from '../types/studio';
 
+type SourcePanelItem = BrandSourceInput & { id: string };
+
 interface BrandSourcesPanelProps {
-  sources: BrandSource[];
+  mode?: 'brand' | 'style';
+  sources: SourcePanelItem[];
   isSignedIn: boolean;
   hasSavedBrandId: boolean;
   onAddSource: (
@@ -54,7 +57,31 @@ function getSourceTypeLabel(type: BrandSourceType): string {
       return 'Google Doc Link';
     case 'website':
       return 'Website Link';
+    case 'text':
+      return 'Text / Markdown File';
   }
+}
+
+function splitTextChunks(rawText: string, maxChunkSize = 14000, maxChunks = 8): string[] {
+  const clean = rawText.trim();
+  if (!clean) return [];
+  if (clean.length <= maxChunkSize) return [clean];
+
+  const chunks: string[] = [];
+  let cursor = 0;
+  while (cursor < clean.length && chunks.length < maxChunks) {
+    let end = Math.min(clean.length, cursor + maxChunkSize);
+    if (end < clean.length) {
+      const lastBreak = clean.lastIndexOf('\n', end);
+      if (lastBreak > cursor + maxChunkSize * 0.6) {
+        end = lastBreak;
+      }
+    }
+    const part = clean.slice(cursor, end).trim();
+    if (part) chunks.push(part);
+    cursor = end;
+  }
+  return chunks;
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -75,6 +102,7 @@ function readFileAsBase64(file: File): Promise<string> {
 }
 
 export function BrandSourcesPanel({
+  mode = 'brand',
   sources,
   isSignedIn,
   hasSavedBrandId,
@@ -83,6 +111,7 @@ export function BrandSourcesPanel({
   onDeleteSource,
   onApplySuggestedFields,
 }: BrandSourcesPanelProps) {
+  const isStyleMode = mode === 'style';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [inputMode, setInputMode] = useState<'file' | 'link'>('file');
   const [linkType, setLinkType] = useState<'website' | 'google_doc'>('website');
@@ -121,10 +150,15 @@ export function BrandSourcesPanel({
           file.type === 'image/jpg' ||
           lowerName.endsWith('.jpg') ||
           lowerName.endsWith('.jpeg');
+        const isText =
+          file.type === 'text/plain' ||
+          file.type === 'text/markdown' ||
+          lowerName.endsWith('.txt') ||
+          lowerName.endsWith('.md');
 
-        if (!isPdf && !isPng && !isJpeg) {
+        if (!isPdf && !isPng && !isJpeg && !isText) {
           throw new Error(
-            `"${file.name}" ဖိုင်အမျိုးအစားကို မပံ့ပိုးပါ။ PDF, PNG, သို့မဟုတ် JPEG ဖိုင်သာ ရွေးချယ်ပါ။`
+            `"${file.name}" ဖိုင်အမျိုးအစားကို မပံ့ပိုးပါ။ PDF, Text (.txt/.md), PNG, သို့မဟုတ် JPEG ဖိုင်သာ ရွေးချယ်ပါ။`
           );
         }
 
@@ -132,14 +166,50 @@ export function BrandSourcesPanel({
           throw new Error(`"${file.name}" သည် 10MB ထက်ကျော်လွန်နေပါသည်။ 10MB အောက်ဖိုင်သာ တင်သွင်းပါ။`);
         }
 
+        if (isText) {
+          setProcessingLabel(
+            isStyleMode
+              ? `"${file.name}" မှ Writing Sample စာသားများကို ဖတ်ရှုနေသည်...`
+              : `"${file.name}" မှ စာသားအချက်အလက်များကို ဖတ်ရှုနေသည်...`
+          );
+          const rawText = await file.text();
+          const chunks = splitTextChunks(rawText);
+          if (chunks.length === 0) {
+            throw new Error(`"${file.name}" ဖိုင်ထဲတွင် စာသားမပါရှိပါ။`);
+          }
+          const mimeType = lowerName.endsWith('.md') ? 'text/markdown' : 'text/plain';
+          for (let i = 0; i < chunks.length; i++) {
+            const partSuffix = chunks.length > 1 ? ` (Part ${i + 1}/${chunks.length})` : '';
+            await onAddSource({
+              sourceType: 'text',
+              title: `${file.name}${partSuffix}`.slice(0, FIELD_LIMITS.sourceTitle),
+              sourceUrl: '',
+              fileName: file.name,
+              mimeType,
+              fileSizeBytes: file.size,
+              summary: isStyleMode
+                ? 'စာရေးသူ၏ နမူနာစာသားဖိုင်မှ တိုက်ရိုက်ထည့်သွင်းထားပါသည်။'
+                : 'Text ဖိုင်မှ အချက်အလက်များကို တိုက်ရိုက်ထည့်သွင်းထားပါသည်။',
+              extractedContent: chunks[i],
+            });
+            addedCount += 1;
+          }
+          continue;
+        }
+
         const sourceType: BrandSourceType = isPdf ? 'pdf' : 'image';
         const mimeType = isPdf ? 'application/pdf' : isPng ? 'image/png' : 'image/jpeg';
 
-        setProcessingLabel(`"${file.name}" မှ Brand Data များကို ဖတ်ရှုထုတ်ယူနေသည်...`);
+        setProcessingLabel(
+          isStyleMode
+            ? `"${file.name}" မှ Writing Sample စာသားများကို ဖတ်ရှုထုတ်ယူနေသည်...`
+            : `"${file.name}" မှ Brand Data များကို ဖတ်ရှုထုတ်ယူနေသည်...`
+        );
         const base64Data = await readFileAsBase64(file);
 
         const data = await postApiJson<ExtractedSourceResult>('/api/brand/extract-source', {
           sourceType,
+          extractionMode: mode,
           fileName: file.name,
           mimeType,
           base64Data,
@@ -156,10 +226,10 @@ export function BrandSourcesPanel({
             summary: data.summary || '',
             extractedContent: data.extractedContent,
           },
-          data.suggestedFields
+          isStyleMode ? undefined : data.suggestedFields
         );
 
-        if (data.suggestedFields) {
+        if (!isStyleMode && data.suggestedFields) {
           setLastSuggestedFields(data.suggestedFields);
         }
         addedCount += 1;
@@ -167,8 +237,11 @@ export function BrandSourcesPanel({
 
       setPanelFeedback({
         type: 'success',
-        text:
-          isSignedIn && hasSavedBrandId
+        text: isStyleMode
+          ? isSignedIn && hasSavedBrandId
+            ? `နမူနာစာဖိုင် ${addedCount} ခုမှ Writing Style များကို ထုတ်ယူပြီး Firebase ထဲသို့ သိမ်းဆည်းပြီးပါပြီ။`
+            : `နမူနာစာဖိုင် ${addedCount} ခုမှ Writing Style များကို ထုတ်ယူပြီးပါပြီ။ "Writing Style သိမ်းဆည်းမည်" ကို နှိပ်ပါက Firebase ထဲသို့ တစ်ပါတည်း သိမ်းပေးပါမည်။`
+          : isSignedIn && hasSavedBrandId
             ? `ဖိုင် ${addedCount} ခုမှ Brand အချက်အလက်များကို ထုတ်ယူပြီး Firebase ထဲသို့ သိမ်းဆည်းပြီးပါပြီ။`
             : `ဖိုင် ${addedCount} ခုမှ Brand အချက်အလက်များကို ထုတ်ယူပြီးပါပြီ။ Brand Data သိမ်းဆည်းမည် ကို နှိပ်ပါက Firebase ထဲသို့ တစ်ပါတည်း သိမ်းပေးပါမည်။`,
       });
@@ -199,14 +272,19 @@ export function BrandSourcesPanel({
     setLastSuggestedFields(null);
     setIsProcessing(true);
     setProcessingLabel(
-      detectedType === 'google_doc'
-        ? 'Google Doc မှ Brand Data များကို ဖတ်ရှုနေသည်...'
-        : 'Website Link မှ Brand Data များကို ဖတ်ရှုနေသည်...'
+      isStyleMode
+        ? detectedType === 'google_doc'
+          ? 'Google Doc မှ Writing Sample စာသားများကို ဖတ်ရှုနေသည်...'
+          : 'Website Link မှ Writing Sample စာသားများကို ဖတ်ရှုနေသည်...'
+        : detectedType === 'google_doc'
+          ? 'Google Doc မှ Brand Data များကို ဖတ်ရှုနေသည်...'
+          : 'Website Link မှ Brand Data များကို ဖတ်ရှုနေသည်...'
     );
 
     try {
       const data = await postApiJson<ExtractedSourceResult>('/api/brand/extract-source', {
         sourceType: detectedType,
+        extractionMode: mode,
         url: trimmed,
       });
 
@@ -221,18 +299,21 @@ export function BrandSourcesPanel({
           summary: data.summary || '',
           extractedContent: data.extractedContent,
         },
-        data.suggestedFields
+        isStyleMode ? undefined : data.suggestedFields
       );
 
-      if (data.suggestedFields) {
+      if (!isStyleMode && data.suggestedFields) {
         setLastSuggestedFields(data.suggestedFields);
       }
 
       setUrlInput('');
       setPanelFeedback({
         type: 'success',
-        text:
-          isSignedIn && hasSavedBrandId
+        text: isStyleMode
+          ? isSignedIn && hasSavedBrandId
+            ? 'Link မှ Writing Sample များကို ဖတ်ရှုပြီး Firebase ထဲသို့ သိမ်းဆည်းပြီးပါပြီ။'
+            : 'Link မှ Writing Sample များကို ဖတ်ရှုပြီးပါပြီ။ "Writing Style သိမ်းဆည်းမည်" ကို နှိပ်ပါက Firebase ထဲသို့ သိမ်းပေးပါမည်။'
+          : isSignedIn && hasSavedBrandId
             ? 'Link မှ Brand Data များကို ဖတ်ရှုပြီး Firebase ထဲသို့ သိမ်းဆည်းပြီးပါပြီ။'
             : 'Link မှ Brand Data များကို ဖတ်ရှုပြီးပါပြီ။ Brand Data သိမ်းဆည်းမည် ကို နှိပ်ပါက Firebase ထဲသို့ သိမ်းပေးပါမည်။',
       });
@@ -257,7 +338,7 @@ export function BrandSourcesPanel({
     void processFiles(e.dataTransfer.files);
   };
 
-  const startEditingSource = (src: BrandSource) => {
+  const startEditingSource = (src: SourcePanelItem) => {
     setEditingSourceId(src.id);
     setExpandedSourceId(src.id);
     setEditDraft({
@@ -289,7 +370,7 @@ export function BrandSourcesPanel({
         <div className="flex items-center gap-2">
           <Upload className="w-4 h-4 text-[#E2342D] shrink-0" aria-hidden="true" />
           <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
-            ဖိုင်နှင့် Link များ ({sources.length})
+            {isStyleMode ? 'Writing Sample ဖိုင်နှင့် Link များ' : 'ဖိုင်နှင့် Link များ'} ({sources.length})
           </h3>
         </div>
 
@@ -304,7 +385,7 @@ export function BrandSourcesPanel({
             }`}
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>PDF / ပုံ</span>
+            <span>PDF / Text / ပုံ</span>
           </button>
           <button
             type="button"
@@ -331,7 +412,7 @@ export function BrandSourcesPanel({
           }`}
         >
           <span>{panelFeedback.text}</span>
-          {lastSuggestedFields && (
+          {!isStyleMode && lastSuggestedFields && (
             <button
               type="button"
               onClick={() => {
@@ -364,7 +445,7 @@ export function BrandSourcesPanel({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+            accept=".pdf,.txt,.md,.png,.jpg,.jpeg,application/pdf,text/plain,text/markdown,image/png,image/jpeg"
             multiple
             onChange={handleFileInputChange}
             className="hidden"
@@ -376,7 +457,9 @@ export function BrandSourcesPanel({
             </div>
             <div>
               <p className="text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-200">
-                {isProcessing ? processingLabel : 'PDF, PNG, JPEG (Max 10MB)'}
+                {isProcessing
+                  ? processingLabel
+                  : 'PDF, Text (.txt, .md), PNG, JPEG (ဖိုင်များစွာ တစ်ပြိုင်နက် ရွေးနိုင်သည် · Max 10MB)'}
               </p>
             </div>
             <button
@@ -460,7 +543,8 @@ export function BrandSourcesPanel({
           {sources.map((src) => {
             const isExpanded = expandedSourceId === src.id;
             const isEditing = editingSourceId === src.id;
-            const isPendingLocal = src.id.startsWith('local_src_');
+            const isPendingLocal =
+              src.id.startsWith('local_src_') || src.id.startsWith('local_wsrc_');
 
             return (
               <div key={src.id} className="p-3.5 sm:p-4 bg-white dark:bg-[#141322]">

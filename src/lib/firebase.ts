@@ -34,6 +34,10 @@ import {
   type CalendarStatus,
   type ContentLength,
   type GeneratedContent,
+  type WritingStyleProfile,
+  type WritingStyleProfileInput,
+  type WritingStyleSource,
+  type WritingStyleSourceInput,
 } from '../types/studio';
 
 const app = initializeApp(firebaseConfig);
@@ -603,6 +607,198 @@ export async function deleteCalendarEntry(entryId: string): Promise<void> {
   const path = `calendarEntries/${entryId}`;
   try {
     await deleteDoc(doc(db, 'calendarEntries', entryId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export function sanitizeWritingStyleProfileInput(input: WritingStyleProfileInput): WritingStyleProfileInput {
+  const profileName = clampString(input.profileName, 120);
+  if (!profileName) {
+    throw new Error('Writing Style Profile အမည်ကို ဖြည့်သွင်းပေးပါ။');
+  }
+  return {
+    profileName,
+    authorBio: clampString(input.authorBio, 1000),
+    toneAndCadence: clampString(input.toneAndCadence, 1500),
+    sampleTexts: clampString(input.sampleTexts, FIELD_LIMITS.brandStory),
+  };
+}
+
+export async function fetchWritingStyleProfiles(uid: string): Promise<WritingStyleProfile[]> {
+  const path = 'writingStyleProfiles';
+  try {
+    const q = query(
+      collection(db, path),
+      where('ownerId', '==', uid),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({
+        id: d.id,
+        ownerId: d.data().ownerId || '',
+        profileName: d.data().profileName || '',
+        authorBio: d.data().authorBio || '',
+        toneAndCadence: d.data().toneAndCadence || '',
+        sampleTexts: d.data().sampleTexts || '',
+        createdAt: d.data().createdAt,
+        updatedAt: d.data().updatedAt,
+      }))
+      .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createWritingStyleProfile(uid: string, input: WritingStyleProfileInput): Promise<WritingStyleProfile> {
+  const path = 'writingStyleProfiles';
+  const clean = sanitizeWritingStyleProfileInput(input);
+  try {
+    const docRef = await addDoc(collection(db, path), {
+      ownerId: uid,
+      ...clean,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      id: docRef.id,
+      ownerId: uid,
+      ...clean,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateWritingStyleProfile(profileId: string, input: WritingStyleProfileInput): Promise<void> {
+  const path = `writingStyleProfiles/${profileId}`;
+  const clean = sanitizeWritingStyleProfileInput(input);
+  try {
+    await updateDoc(doc(db, 'writingStyleProfiles', profileId), {
+      ...clean,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteWritingStyleProfile(uid: string, profileId: string): Promise<void> {
+  const path = `writingStyleProfiles/${profileId}`;
+  try {
+    const sourcesSnap = await getDocs(
+      query(collection(db, 'writingStyleSources'), where('styleProfileId', '==', profileId), where('ownerId', '==', uid))
+    );
+    for (const srcDoc of sourcesSnap.docs) {
+      await deleteDoc(doc(db, 'writingStyleSources', srcDoc.id));
+    }
+    await deleteDoc(doc(db, 'writingStyleProfiles', profileId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function fetchWritingStyleSources(uid: string, styleProfileId: string): Promise<WritingStyleSource[]> {
+  const path = 'writingStyleSources';
+  try {
+    const q = query(
+      collection(db, path),
+      where('styleProfileId', '==', styleProfileId),
+      where('ownerId', '==', uid),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({
+        id: d.id,
+        ownerId: d.data().ownerId || '',
+        styleProfileId: d.data().styleProfileId || '',
+        sourceType: d.data().sourceType || 'pdf',
+        title: d.data().title || '',
+        sourceUrl: d.data().sourceUrl || '',
+        fileName: d.data().fileName || '',
+        mimeType: d.data().mimeType || '',
+        fileSizeBytes: d.data().fileSizeBytes || 0,
+        summary: d.data().summary || '',
+        extractedContent: d.data().extractedContent || '',
+        createdAt: d.data().createdAt,
+        updatedAt: d.data().updatedAt,
+      }))
+      .sort((a, b) => toMillis(b.updatedAt) - toMillis(a.updatedAt));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createWritingStyleSource(
+  uid: string,
+  styleProfileId: string,
+  input: WritingStyleSourceInput
+): Promise<WritingStyleSource> {
+  const path = 'writingStyleSources';
+  const title = clampString(input.title, FIELD_LIMITS.sourceTitle) || 'Writing Sample';
+  const extractedContent = clampString(input.extractedContent, FIELD_LIMITS.extractedContent);
+  if (!extractedContent) {
+    throw new Error('Writing Sample စာသား ဗလာဖြစ်နေပါသည်။');
+  }
+  const safeSize = Math.max(
+    0,
+    Math.min(FIELD_LIMITS.maxFileSizeBytes, Math.trunc(Number(input.fileSizeBytes) || 0))
+  );
+
+  try {
+    const docRef = await addDoc(collection(db, path), {
+      ownerId: uid,
+      styleProfileId,
+      sourceType: input.sourceType,
+      title,
+      sourceUrl: clampString(input.sourceUrl, FIELD_LIMITS.sourceUrl),
+      fileName: clampString(input.fileName, FIELD_LIMITS.fileName),
+      mimeType: clampString(input.mimeType, FIELD_LIMITS.mimeType),
+      fileSizeBytes: safeSize,
+      summary: clampString(input.summary, FIELD_LIMITS.sourceSummary),
+      extractedContent,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    const createdSnap = await getDoc(docRef);
+    return {
+      id: docRef.id,
+      ...(createdSnap.data() as Omit<WritingStyleSource, 'id'>),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateWritingStyleSource(
+  _styleProfileId: string,
+  sourceId: string,
+  updates: { title: string; summary: string; extractedContent: string }
+): Promise<void> {
+  const path = `writingStyleSources/${sourceId}`;
+  const title = clampString(updates.title, FIELD_LIMITS.sourceTitle) || 'Writing Sample';
+  const extractedContent = clampString(updates.extractedContent, FIELD_LIMITS.extractedContent);
+  if (!extractedContent) {
+    throw new Error('Writing Sample စာသား ဗလာဖြစ်၍ မရပါ။');
+  }
+  try {
+    await updateDoc(doc(db, 'writingStyleSources', sourceId), {
+      title,
+      summary: clampString(updates.summary, FIELD_LIMITS.sourceSummary),
+      extractedContent,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteWritingStyleSource(_styleProfileId: string, sourceId: string): Promise<void> {
+  const path = `writingStyleSources/${sourceId}`;
+  try {
+    await deleteDoc(doc(db, 'writingStyleSources', sourceId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

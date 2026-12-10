@@ -9,20 +9,27 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { StudioHome } from './components/StudioHome';
+import { WritingStyleHub } from './components/WritingStyleHub';
 import { useTheme } from './hooks/useTheme';
 import {
   auth,
   createBrandProfile,
   createBrandSource,
   createCalendarEntry,
+  createWritingStyleProfile,
+  createWritingStyleSource,
   deleteBrandProfile,
   deleteBrandSource,
   deleteCalendarEntry,
   deleteGeneratedContent,
+  deleteWritingStyleProfile,
+  deleteWritingStyleSource,
   fetchBrandProfiles,
   fetchBrandSources,
   fetchCalendarEntries,
   fetchGeneratedContents,
+  fetchWritingStyleProfiles,
+  fetchWritingStyleSources,
   saveGeneratedContent,
   signInWithGoogle,
   signOutUser,
@@ -33,6 +40,8 @@ import {
   updateCalendarEntry,
   updateCalendarEntryStatus,
   updateGeneratedContentText,
+  updateWritingStyleProfile,
+  updateWritingStyleSource,
 } from './lib/firebase';
 import type {
   BrandProfile,
@@ -46,6 +55,10 @@ import type {
   DraftContentResult,
   GeneratedContent,
   StudioTab,
+  WritingStyleProfile,
+  WritingStyleProfileInput,
+  WritingStyleSource,
+  WritingStyleSourceInput,
 } from './types/studio';
 
 function StudioWorkspace() {
@@ -58,6 +71,9 @@ function StudioWorkspace() {
   const [brands, setBrands] = useState<BrandProfile[]>([]);
   const [selectedBrandId, setSelectedBrandId] = useState<string>('');
   const [sourcesByBrand, setSourcesByBrand] = useState<Record<string, BrandSource[]>>({});
+  const [styleProfiles, setStyleProfiles] = useState<WritingStyleProfile[]>([]);
+  const [selectedStyleId, setSelectedStyleId] = useState<string>('');
+  const [sourcesByStyle, setSourcesByStyle] = useState<Record<string, WritingStyleSource[]>>({});
   const [contents, setContents] = useState<GeneratedContent[]>([]);
   const [calendarEntries, setCalendarEntries] = useState<CalendarEntry[]>([]);
   const [loadedContent, setLoadedContent] = useState<GeneratedContent | null>(null);
@@ -68,21 +84,28 @@ function StudioWorkspace() {
   } | null>(null);
 
   const [isSavingBrand, setIsSavingBrand] = useState(false);
+  const [isSavingStyle, setIsSavingStyle] = useState(false);
   const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const loadUserWorkspace = useCallback(async (uid: string) => {
-    const [loadedBrands, loadedContents, loadedCalendar] = await Promise.all([
+    const [loadedBrands, loadedStyles, loadedContents, loadedCalendar] = await Promise.all([
       fetchBrandProfiles(uid),
+      fetchWritingStyleProfiles(uid),
       fetchGeneratedContents(uid),
       fetchCalendarEntries(uid),
     ]);
     setBrands(loadedBrands);
+    setStyleProfiles(loadedStyles);
     setContents(loadedContents);
     setCalendarEntries(loadedCalendar);
     setSelectedBrandId((prev) => {
       if (prev && loadedBrands.some((b) => b.id === prev)) return prev;
       return loadedBrands[0]?.id || '';
+    });
+    setSelectedStyleId((prev) => {
+      if (prev && loadedStyles.some((p) => p.id === prev)) return prev;
+      return loadedStyles[0]?.id || '';
     });
   }, []);
 
@@ -92,6 +115,15 @@ function StudioWorkspace() {
     setSourcesByBrand((prev) => ({
       ...prev,
       [profileId]: loadedSources,
+    }));
+  }, []);
+
+  const loadSourcesForStyle = useCallback(async (uid: string, styleProfileId: string) => {
+    if (!styleProfileId || styleProfileId.startsWith('local_')) return;
+    const loadedSources = await fetchWritingStyleSources(uid, styleProfileId);
+    setSourcesByStyle((prev) => ({
+      ...prev,
+      [styleProfileId]: loadedSources,
     }));
   }, []);
 
@@ -121,6 +153,15 @@ function StudioWorkspace() {
       console.error('Failed loading brand sources:', err);
     });
   }, [authReady, user, selectedBrandId, sourcesByBrand, loadSourcesForBrand]);
+
+  // Lazy-fetch sources for the currently selected WritingStyleProfile
+  useEffect(() => {
+    if (!authReady || !user || !selectedStyleId || selectedStyleId.startsWith('local_')) return;
+    if (sourcesByStyle[selectedStyleId]) return;
+    void loadSourcesForStyle(user.uid, selectedStyleId).catch((err) => {
+      console.error('Failed loading writing style sources:', err);
+    });
+  }, [authReady, user, selectedStyleId, sourcesByStyle, loadSourcesForStyle]);
 
   const handleSignIn = async () => {
     setAuthError(null);
@@ -156,6 +197,31 @@ function StudioWorkspace() {
           }
         }
       }
+      // Migrate any local guest writing styles & sample sources into Firestore automatically on sign-in
+      const localDraftStyles = styleProfiles.filter((p) => p.id.startsWith('local_'));
+      if (localDraftStyles.length > 0) {
+        for (const draft of localDraftStyles) {
+          const createdStyle = await createWritingStyleProfile(signedInUser.uid, {
+            profileName: draft.profileName,
+            authorBio: draft.authorBio,
+            toneAndCadence: draft.toneAndCadence,
+            sampleTexts: draft.sampleTexts,
+          });
+          const localSources = sourcesByStyle[draft.id] || [];
+          for (const src of localSources) {
+            await createWritingStyleSource(signedInUser.uid, createdStyle.id, {
+              sourceType: src.sourceType,
+              title: src.title,
+              sourceUrl: src.sourceUrl,
+              fileName: src.fileName,
+              mimeType: src.mimeType,
+              fileSizeBytes: src.fileSizeBytes,
+              summary: src.summary,
+              extractedContent: src.extractedContent,
+            });
+          }
+        }
+      }
       const localCalEntries = calendarEntries.filter((e) => e.id.startsWith('local_cal_'));
       for (const entry of localCalEntries) {
         await createCalendarEntry(signedInUser.uid, {
@@ -172,6 +238,7 @@ function StudioWorkspace() {
         });
       }
       setSourcesByBrand({});
+      setSourcesByStyle({});
       await loadUserWorkspace(signedInUser.uid);
     } catch (err) {
       const rawMessage = err instanceof Error ? err.message : String(err || '');
@@ -193,6 +260,9 @@ function StudioWorkspace() {
     setBrands([]);
     setSelectedBrandId('');
     setSourcesByBrand({});
+    setStyleProfiles([]);
+    setSelectedStyleId('');
+    setSourcesByStyle({});
     setContents([]);
     setCalendarEntries([]);
   };
@@ -325,6 +395,140 @@ function StudioWorkspace() {
       return;
     }
     setSourcesByBrand((prev) => ({
+      ...prev,
+      [profileId]: (prev[profileId] || []).filter((s) => s.id !== sourceId),
+    }));
+  };
+
+  const handleSaveStyle = async (
+    input: WritingStyleProfileInput,
+    existingId?: string,
+    pendingSources: WritingStyleSourceInput[] = []
+  ): Promise<WritingStyleProfile | void> => {
+    setIsSavingStyle(true);
+    try {
+      if (user) {
+        if (existingId && !existingId.startsWith('local_')) {
+          await updateWritingStyleProfile(existingId, input);
+          await Promise.all([
+            loadUserWorkspace(user.uid),
+            loadSourcesForStyle(user.uid, existingId),
+          ]);
+          setSelectedStyleId(existingId);
+          return {
+            id: existingId,
+            ownerId: user.uid,
+            ...input,
+          };
+        } else {
+          const created = await createWritingStyleProfile(user.uid, input);
+          for (const src of pendingSources) {
+            await createWritingStyleSource(user.uid, created.id, src);
+          }
+          await Promise.all([
+            loadUserWorkspace(user.uid),
+            loadSourcesForStyle(user.uid, created.id),
+          ]);
+          setSelectedStyleId(created.id);
+          return created;
+        }
+      } else {
+        const id = existingId || `local_style_${Date.now()}`;
+        const localRecord: WritingStyleProfile = {
+          id,
+          ownerId: 'local',
+          ...input,
+        };
+        setStyleProfiles((prev) => {
+          const exists = prev.some((p) => p.id === id);
+          return exists ? prev.map((p) => (p.id === id ? localRecord : p)) : [localRecord, ...prev];
+        });
+        if (pendingSources.length > 0 && !existingId) {
+          setSourcesByStyle((prev) => ({
+            ...prev,
+            [id]: pendingSources.map((s, idx) => ({
+              id: `local_wsrc_${Date.now()}_${idx}`,
+              ownerId: 'local',
+              styleProfileId: id,
+              ...s,
+            })),
+          }));
+        }
+        setSelectedStyleId(id);
+        return localRecord;
+      }
+    } finally {
+      setIsSavingStyle(false);
+    }
+  };
+
+  const handleDeleteStyle = async (styleId: string) => {
+    if (user && !styleId.startsWith('local_')) {
+      await deleteWritingStyleProfile(user.uid, styleId);
+      setSourcesByStyle((prev) => {
+        const next = { ...prev };
+        delete next[styleId];
+        return next;
+      });
+      await loadUserWorkspace(user.uid);
+    } else {
+      setStyleProfiles((prev) => prev.filter((p) => p.id !== styleId));
+      setSourcesByStyle((prev) => {
+        const next = { ...prev };
+        delete next[styleId];
+        return next;
+      });
+      if (selectedStyleId === styleId) setSelectedStyleId('');
+    }
+  };
+
+  const handleAddStyleSource = async (
+    profileId: string,
+    input: WritingStyleSourceInput
+  ): Promise<WritingStyleSource> => {
+    if (user && !profileId.startsWith('local_')) {
+      const created = await createWritingStyleSource(user.uid, profileId, input);
+      await loadSourcesForStyle(user.uid, profileId);
+      return created;
+    }
+    const localSource: WritingStyleSource = {
+      id: `local_wsrc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      ownerId: 'local',
+      styleProfileId: profileId,
+      ...input,
+    };
+    setSourcesByStyle((prev) => ({
+      ...prev,
+      [profileId]: [localSource, ...(prev[profileId] || [])],
+    }));
+    return localSource;
+  };
+
+  const handleUpdateStyleSource = async (
+    profileId: string,
+    sourceId: string,
+    updates: { title: string; summary: string; extractedContent: string }
+  ) => {
+    if (user && !profileId.startsWith('local_') && !sourceId.startsWith('local_wsrc_')) {
+      await updateWritingStyleSource(profileId, sourceId, updates);
+      await loadSourcesForStyle(user.uid, profileId);
+      return;
+    }
+    setSourcesByStyle((prev) => ({
+      ...prev,
+      [profileId]: (prev[profileId] || []).map((s) =>
+        s.id === sourceId ? { ...s, ...updates } : s
+      ),
+    }));
+  };
+
+  const handleDeleteStyleSource = async (profileId: string, sourceId: string) => {
+    if (user && !profileId.startsWith('local_') && !sourceId.startsWith('local_wsrc_')) {
+      await deleteWritingStyleSource(profileId, sourceId);
+      await loadSourcesForStyle(user.uid, profileId);
+      return;
+    }
+    setSourcesByStyle((prev) => ({
       ...prev,
       [profileId]: (prev[profileId] || []).filter((s) => s.id !== sourceId),
     }));
@@ -471,6 +675,7 @@ function StudioWorkspace() {
   };
 
   const activeBrandSources = selectedBrandId ? sourcesByBrand[selectedBrandId] || [] : [];
+  const activeStyleSources = selectedStyleId ? sourcesByStyle[selectedStyleId] || [] : [];
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F5F2] dark:bg-[#0B0A14] text-[#141416] dark:text-[#F4F3F8] studio-ambient-bg pb-24 md:pb-0 transition-colors duration-200">
@@ -485,6 +690,7 @@ function StudioWorkspace() {
         onToggleTheme={toggleTheme}
         onOpenApiKeyModal={() => setIsApiKeyModalOpen(true)}
         brandCount={brands.length}
+        styleCount={styleProfiles.length}
         calendarCount={calendarEntries.length}
         libraryCount={contents.length}
       />
@@ -541,8 +747,13 @@ function StudioWorkspace() {
             brands={brands}
             selectedBrandId={selectedBrandId}
             brandSources={activeBrandSources}
+            styleProfiles={styleProfiles}
+            selectedStyleId={selectedStyleId}
+            styleSources={activeStyleSources}
             onSelectBrand={setSelectedBrandId}
+            onSelectStyle={setSelectedStyleId}
             onGoToBrands={() => setActiveTab('brands')}
+            onGoToStyle={() => setActiveTab('style')}
             onSaveContent={handleSaveContent}
             loadedContent={loadedContent}
             onClearLoadedContent={() => setLoadedContent(null)}
@@ -570,6 +781,27 @@ function StudioWorkspace() {
             onDeleteBrandSource={handleDeleteBrandSource}
             onWriteWithBrand={(brandId) => {
               setSelectedBrandId(brandId);
+              setActiveTab('studio');
+            }}
+            onRequestSignIn={handleSignIn}
+          />
+        )}
+
+        {activeTab === 'style' && (
+          <WritingStyleHub
+            styleProfiles={styleProfiles}
+            selectedStyleId={selectedStyleId}
+            styleSources={activeStyleSources}
+            isSignedIn={Boolean(user)}
+            isSaving={isSavingStyle}
+            onSelectStyle={setSelectedStyleId}
+            onSaveStyle={handleSaveStyle}
+            onDeleteStyle={handleDeleteStyle}
+            onAddStyleSource={handleAddStyleSource}
+            onUpdateStyleSource={handleUpdateStyleSource}
+            onDeleteStyleSource={handleDeleteStyleSource}
+            onWriteWithStyle={(styleId) => {
+              setSelectedStyleId(styleId);
               setActiveTab('studio');
             }}
             onRequestSignIn={handleSignIn}

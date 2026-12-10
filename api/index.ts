@@ -54,13 +54,13 @@ function isTransientHighDemandError(error: unknown): boolean {
 function formatGeminiError(error: unknown, fallbackMessage: string): string {
   const raw = error instanceof Error ? error.message : String(error || fallbackMessage);
   if (raw.includes('503') || raw.includes('UNAVAILABLE') || raw.toLowerCase().includes('high demand')) {
-    return 'AI Model တွင် ယခုအချိန် အသုံးပြုသူ များပြားနေပါသဖြင့် (High Demand) ခေတ္တစောင့်ပြီး ထပ်မံနှိပ်ကြည့်ပေးပါခင်ဗျာ။';
+    return 'AI Model တွင် ခေတ္တဝန်ុកက်များနေပါသည်။ ကျေးဇူးပြု၍ ခဏနေမှ ထပ်ကြိုးစားပါ။';
   }
   if (raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED')) {
-    return 'AI အသုံးပြုမှု Limit ယာယီပြည့်သွားပါသဖြင့် ခေတ္တစောင့်ပြီး ထပ်မံကြိုးစားကြည့်ပါ (သို့မဟုတ်) Environment Variables / Secrets တွင် API Key Quota ကို စစ်ဆေးပါ။';
+    return 'API Key Quota ပြည့်သွားပါပြီ။ ကျေးဇူးပြု၍ သင့် Google AI Studio တွင် Quota စစ်ဆေးပါ သို့မဟုတ် Key အသစ်ပြောင်းသုံးပါ။';
   }
-  if (raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID') || raw.includes('403')) {
-    return 'Gemini API Key အတည်ပြုမှု မအောင်မြင်ပါ။ သင့်ကိုယ်ပိုင် API Key မှန်ကန်ကြောင်း ပြန်လည်စစ်ဆေးပေးပါ။';
+  if (raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID') || raw.includes('403') || raw.includes('API key not valid')) {
+    return 'Gemini API Key မှားယွင်းနေပါသည် သို့မဟုတ် အလုပ်မလုပ်ပါ။ Header ရှိ "API Key" ခလုတ်ကို နှိပ်၍ Key မှန်ကန်စွာ ထည့်သွင်းထားကြောင်း စစ်ဆေးပေးပါ။';
   }
   return raw || fallbackMessage;
 }
@@ -75,7 +75,7 @@ async function generateContentWithRetry(
   for (let attempt = 0; attempt <= primaryDelays.length; attempt++) {
     try {
       return await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model: 'gemini-3.5-flash-lite',
         ...params,
       });
     } catch (error) {
@@ -89,10 +89,10 @@ async function generateContentWithRetry(
     }
   }
 
-  // Fallback to gemini-3.1-flash-lite during temporary 503 high-demand spikes
+  // Fallback to gemini-3.5-flash-lite during temporary high-demand spikes
   try {
     return await ai.models.generateContent({
-      model: 'gemini-3.1-flash-lite',
+      model: 'gemini-3.5-flash-lite',
       ...params,
     });
   } catch (fallbackError) {
@@ -147,7 +147,7 @@ function buildBrandContextBlock(
       lines.push(`- Contact Details & Preferred CTA: ${brand.contactAndCta}`);
     }
     if (brand.voiceGuidelines) {
-      lines.push(`- Brand Voice Guidelines (Do's & Don'ts): ${brand.voiceGuidelines}`);
+      lines.push(`- Brand Voice & Tone Guidelines: ${brand.voiceGuidelines}`);
     }
     if (Array.isArray(brand.defaultHashtags) && brand.defaultHashtags.length > 0) {
       lines.push(`- Saved Brand Hashtags: ${brand.defaultHashtags.join(' ')}`);
@@ -166,6 +166,52 @@ function buildBrandContextBlock(
     }
   }
 
+  return lines.join('\n');
+}
+
+interface WritingStyleProfilePayload {
+  profileName?: string;
+  authorBio?: string;
+  toneAndCadence?: string;
+  sampleTexts?: string;
+}
+
+interface WritingStyleSourcePayload {
+  title?: string;
+  extractedContent?: string;
+}
+
+function buildWritingStyleContextBlock(
+  profile?: WritingStyleProfilePayload | null,
+  sources?: WritingStyleSourcePayload[] | null
+): string {
+  const hasSources = Array.isArray(sources) && sources.length > 0;
+  if ((!profile || !profile.profileName) && !hasSources && (!profile?.sampleTexts)) {
+    return '';
+  }
+
+  const lines: string[] = [];
+  lines.push('');
+  lines.push('[WRITER VOICE & PAST WRITING STYLE SAMPLES TRAINING — STRICTLY STUDY AND MIMIC THIS EXACT WRITING VOICE]');
+  if (profile && profile.profileName) {
+    lines.push(`- Writer Style Profile Name: ${profile.profileName}`);
+    if (profile.authorBio) lines.push(`- Author Bio: ${profile.authorBio}`);
+    if (profile.toneAndCadence) lines.push(`- Tone & Rhythm Guidance: ${profile.toneAndCadence}`);
+    if (profile.sampleTexts) lines.push(`- Writer Sample Text:\n${profile.sampleTexts}`);
+  }
+
+  if (hasSources) {
+    lines.push('');
+    lines.push('[PAST WRITING SAMPLE DOCUMENTS & ARTICLES UPLOADED BY WRITER — LEARN CADENCE, RHYTHM & VOCABULARY FROM THESE]');
+    for (const src of sources.slice(0, 15)) {
+      const content = (src.extractedContent || '').slice(0, 4000);
+      if (!content) continue;
+      lines.push(`--- Sample Writing: ${src.title || 'Writing Sample'} ---`);
+      lines.push(content);
+    }
+  }
+
+  lines.push('[INSTRUCTION: You must strictly adopt this writer\'s unique voice, sentence structure, flow, vocabulary, and emotional cadence in your generated output.]');
   return lines.join('\n');
 }
 
@@ -253,28 +299,47 @@ const EXTRACTED_SOURCE_SCHEMA = {
   required: ['title', 'summary', 'extractedContent'],
 };
 
-const MYANMAR_WRITER_SYSTEM_INSTRUCTION = `You are an elite, award-winning Myanmar (Burmese) Creative Content Writer and Brand Copywriter.
-Your primary language of output is **natural, idiomatic, rhythmic Myanmar (Burmese Unicode)**.
+const STYLE_EXTRACTED_SOURCE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    title: {
+      type: Type.STRING,
+      description: 'Concise descriptive title of this writing sample (max 180 chars).',
+    },
+    summary: {
+      type: Type.STRING,
+      description:
+        'Concise 2-sentence Burmese analysis describing the author writing style, tone, pacing, and vocabulary in this sample.',
+    },
+    extractedContent: {
+      type: Type.STRING,
+      description:
+        'Verbatim full text of the author past writing samples, articles, or posts preserved accurately in original Myanmar/English wording without paraphrasing (up to 14,000 chars).',
+    },
+  },
+  required: ['title', 'summary', 'extractedContent'],
+};
 
-CORE MYANMAR COPYWRITING CRAFT RULES:
-1. NEVER write stiff, literal, Google-Translate-sounding Burmese (e.g., avoid awkward passive structures like "သင့်အတွက် ကျွန်ုပ်တို့မှ..." when natural active spoken/literary Burmese flows better).
-2. Match Burmese linguistic register precisely to the requested Tone and Writing Style:
-   - Friendly/Playful social posts: warm spoken Myanmar particles (နော်, လေး, ဗျ, ရှင့်, မဟုတ်လား, တကယ်ပါပဲ) without overdoing slang unless requested.
-   - Professional/Luxury: dignified, crisp, modern editorial Myanmar prose with strong clarity and authority.
-   - Poetic/Storytelling: evocative sensory imagery, emotional rhythm, and relatable everyday Myanmar life moments.
-3. Ground every piece deeply in the **Saved Brand Knowledge Base** and any **Attached Brand Documents, Images & Links** when provided:
-   - Mention specific product benefits, real pricing/offers, and audience pain points naturally rather than dumping them as a robotic list.
-   - Respect any Brand Voice Guidelines (words to use or avoid).
-   - Never fabricate false discounts, phone numbers, or addresses not present in the Brand Profile or attached sources.
-4. Structure for high readability on mobile & social feeds:
-   - **Hook**: A scroll-stopping first 1–2 lines that spark curiosity, empathy, or surprise.
-   - **Body**: Clean paragraph spacing, rhythmic pacing, and scannable bullet points (using tasteful Unicode bullets like • or — or clean spacing) when appropriate for the format.
-   - **CTA**: Clear, inviting next step in Burmese (weaving in the brand's contact details if requested).
-   - **Hashtags**: Clean \`#\` tags without spaces inside each tag.
-5. Respect the target Length strictly:
-   - \`short\`: ~70–130 Myanmar words / concise punchy caption (3–5 short lines).
-   - \`medium\`: ~170–280 Myanmar words / well-paced engaging post (3–5 paragraphs).
-   - \`long\`: ~380–650+ Myanmar words / rich storytelling, in-depth article, or full persuasive sales copy.`;
+const MYANMAR_WRITER_SYSTEM_INSTRUCTION = `You are a master, elite Myanmar (Burmese) Creative Copywriter and Professional Content Director with decades of experience crafting top-tier social media campaigns, brand storytelling, and high-converting commercial copy.
+Your output must be **exceptionally natural, sophisticated, emotionally resonant, and idiomatic Burmese (Unicode)** — completely avoiding stiff, literal, machine-translated phrasing or shallow templates.
+
+STRICT CRAFT & STYLE GUIDELINES:
+1. **Zero Robotic / Literal Burmese**: Never use clumsy direct translations (avoid awkward phrasings like "သင့်အတွက် ကျွန်ုပ်တို့မှ တင်ဆက်လိုက်သည်" or robotic bullet listings). Write with the rich cadence, flow, and emotional depth of a seasoned local copywriter.
+2. **Deep Emotional & Sensory Resonance**: 
+   - Hook the reader instantly with powerful, relatable human situations, curiosity gaps, or vivid imagery.
+   - Use natural Myanmar literary or warm conversational tone depending on the requested style (e.g., warm spoken particles like နော်၊ လေး၊ ဗျာ for social media; polished editorial prose for luxury/professional).
+3. **Meticulous Brand Grounding**:
+   - Seamlessly weave in the Brand Profile details, unique selling points (USPs), real benefits, and pricing/offers naturally into the narrative rather than robotic listing.
+   - Respect brand voice guidelines strictly.
+4. **Professional Formatting**:
+   - **Hook**: Magnetic, scroll-stopping opening lines.
+   - **Body**: Well-structured, evocative paragraphs with smooth transitions and scannable visual pacing.
+   - **CTA**: Persuasive, warm, and clear calls-to-action utilizing brand contact details.
+   - **Hashtags**: Relevant and clean \`#\` hashtags.
+5. **Length Standards**:
+   - \`short\`: Crisp, punchy, and highly engaging.
+   - \`medium\`: Richly detailed, immersive 3–5 paragraph post with natural storytelling flow.
+   - \`long\`: Comprehensive, deeply persuasive editorial piece or thorough storytelling article.`;
 
 const CONTENT_RESPONSE_SCHEMA = {
   type: Type.OBJECT,
@@ -315,7 +380,15 @@ app.get('/api/health', (req, res) => {
 
 app.post('/api/brand/extract-source', async (req, res) => {
   try {
-    const { sourceType, fileName = '', mimeType = '', base64Data = '', url = '' } = req.body ?? {};
+    const {
+      sourceType,
+      extractionMode = 'brand',
+      fileName = '',
+      mimeType = '',
+      base64Data = '',
+      url = '',
+    } = req.body ?? {};
+    const isStyleMode = extractionMode === 'style';
 
     if (!['pdf', 'image', 'google_doc', 'website'].includes(sourceType)) {
       res.status(400).json({ error: 'မမှန်ကန်သော Source အမျိုးအစား ဖြစ်နေပါသည်။' });
@@ -349,8 +422,11 @@ app.post('/api/brand/extract-source', async (req, res) => {
         return;
       }
 
-      const instructionPrompt =
-        sourceType === 'pdf'
+      const instructionPrompt = isStyleMode
+        ? sourceType === 'pdf'
+          ? `Read this PDF ("${fileName || 'writing-sample.pdf'}") containing past articles or posts by a content writer. Transcribe the writer's actual Myanmar/English prose verbatim (keeping exact phrasing, punctuation, sentence breaks, and voice up to 14,000 characters) into extractedContent, and write a concise 2-sentence Burmese analysis of the writing style and cadence in summary.`
+          : `Read ALL visible copywriting text (Myanmar and English) in this image ("${fileName || 'writing-sample'}") verbatim into extractedContent so AI can study this writer's phrasing, hooks, rhythm, and tone. Write a concise 2-sentence Burmese analysis of the writing style in summary.`
+        : sourceType === 'pdf'
           ? `Analyze this brand PDF document ("${fileName || 'brand-document.pdf'}"). Extract ALL useful brand facts, company story, target customers, products/services, unique selling points, pricing/promotions, contact details, tone of voice, and key selling points accurately in their original Myanmar/English wording. Keep extractedContent thorough (up to 12,000 characters) and summarize concisely in Burmese.`
           : `Analyze this brand image ("${fileName || 'brand-image'}") thoroughly. Read EVERY visible text (both Myanmar and English—product names, prices, promotions, phone numbers, addresses, taglines, ingredients/benefits) and describe key visual brand cues/mood. Organize all extracted facts cleanly into extractedContent and summarize concisely in Burmese.`;
 
@@ -367,10 +443,11 @@ app.post('/api/brand/extract-source', async (req, res) => {
           ],
         },
         config: {
-          systemInstruction:
-            'You are a Brand Knowledge Analyst for a Myanmar Content Studio. Extract accurate, structured brand facts without inventing numbers or claims not present in the source.',
+          systemInstruction: isStyleMode
+            ? 'You are a Literary Style & Copywriting Archivist for a Myanmar Content Studio. Preserve the author wording verbatim so their authentic voice and rhythm can be studied.'
+            : 'You are a Brand Knowledge Analyst for a Myanmar Content Studio. Extract accurate, structured brand facts without inventing numbers or claims not present in the source.',
           responseMimeType: 'application/json',
-          responseSchema: EXTRACTED_SOURCE_SCHEMA,
+          responseSchema: isStyleMode ? STYLE_EXTRACTED_SOURCE_SCHEMA : EXTRACTED_SOURCE_SCHEMA,
         },
       });
 
@@ -410,7 +487,9 @@ app.post('/api/brand/extract-source', async (req, res) => {
     if (!rawSourceText) {
       try {
         const urlReadResponse = await generateContentWithRetry(ai, {
-          contents: `Read the full content at this URL and transcribe/extract all brand information, company details, products, services, prices, promotions, target audience, and contact info verbatim without adding outside facts: ${parsedUrl.toString()}`,
+          contents: isStyleMode
+            ? `Read the full article or post text at this URL and transcribe the author's prose verbatim without paraphrasing: ${parsedUrl.toString()}`
+            : `Read the full content at this URL and transcribe/extract all brand information, company details, products, services, prices, promotions, target audience, and contact info verbatim without adding outside facts: ${parsedUrl.toString()}`,
           config: {
             tools: [{ urlContext: {} }],
           },
@@ -454,17 +533,25 @@ app.post('/api/brand/extract-source', async (req, res) => {
 
     try {
       const structuredResponse = await generateContentWithRetry(ai, {
-        contents: `URL: ${parsedUrl.toString()}
+        contents: isStyleMode
+          ? `URL: ${parsedUrl.toString()}
+
+[RETRIEVED WRITING SAMPLE TEXT]
+${rawSourceText}
+
+Preserve the author's actual prose/posts verbatim into extractedContent (up to 14,000 chars, keeping original phrasing and line breaks) and summarize the author's writing style, tone, and rhythm in Burmese.`
+          : `URL: ${parsedUrl.toString()}
 
 [RETRIEVED SOURCE TEXT]
 ${rawSourceText}
 
 Organize all accurate brand knowledge from this retrieved text into the JSON schema (keep extractedContent comprehensive up to 12,000 chars, summarize in Burmese, and populate suggestedFields where clear).`,
         config: {
-          systemInstruction:
-            'You are a Brand Knowledge Analyst for a Myanmar Content Studio. Structure only verified facts present in the retrieved text.',
+          systemInstruction: isStyleMode
+            ? 'You are a Literary Style & Copywriting Archivist for a Myanmar Content Studio. Preserve the author wording verbatim so their voice can be studied.'
+            : 'You are a Brand Knowledge Analyst for a Myanmar Content Studio. Structure only verified facts present in the retrieved text.',
           responseMimeType: 'application/json',
-          responseSchema: EXTRACTED_SOURCE_SCHEMA,
+          responseSchema: isStyleMode ? STYLE_EXTRACTED_SOURCE_SCHEMA : EXTRACTED_SOURCE_SCHEMA,
         },
       });
 
@@ -499,6 +586,8 @@ app.post('/api/content/generate', async (req, res) => {
     const {
       brandProfile,
       brandSources = [],
+      writingStyleProfile,
+      writingStyleSources = [],
       platform = 'Facebook Post',
       writingStyle = 'Storytelling',
       tone = 'Friendly & Warm',
@@ -517,6 +606,7 @@ app.post('/api/content/generate', async (req, res) => {
 
     const ai = getAiClient(req);
     const brandBlock = buildBrandContextBlock(brandProfile, brandSources);
+    const styleBlock = buildWritingStyleContextBlock(writingStyleProfile, writingStyleSources);
     const cleanUserHashtags = Array.isArray(hashtags)
       ? hashtags
           .filter((h): h is string => typeof h === 'string' && h.trim().length > 0)
@@ -524,6 +614,7 @@ app.post('/api/content/generate', async (req, res) => {
       : [];
 
     const prompt = `${brandBlock}
+${styleBlock}
 
 [CONTENT BRIEF]
 - Platform / Format: ${platform}
@@ -565,6 +656,8 @@ app.post('/api/content/refine', async (req, res) => {
     const {
       brandProfile,
       brandSources = [],
+      writingStyleProfile,
+      writingStyleSources = [],
       currentDraft,
       refineAction = 'more_creative',
       customInstruction = '',
@@ -589,8 +682,10 @@ app.post('/api/content/refine', async (req, res) => {
 
     const ai = getAiClient(req);
     const brandBlock = buildBrandContextBlock(brandProfile, brandSources);
+    const styleBlock = buildWritingStyleContextBlock(writingStyleProfile, writingStyleSources);
 
     const prompt = `${brandBlock}
+${styleBlock}
 
 [EXISTING DRAFT TO REFINE]
 Title: ${currentDraft.title || ''}

@@ -141,7 +141,7 @@
         },
         "sourceType": {
           "type": "string",
-          "enum": ["pdf", "image", "google_doc", "website"],
+          "enum": ["pdf", "image", "google_doc", "website", "text"],
           "description": "Origin type of the brand knowledge source."
         },
         "title": {
@@ -404,6 +404,146 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "WritingStyleProfile": {
+      "title": "WritingStyleProfile",
+      "description": "Dedicated writer voice and past writing style profile used to mimic an author's cadence independently of Brand Data.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user who owns this writing style profile."
+        },
+        "profileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Name of this writing style profile."
+        },
+        "authorBio": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Writer background or persona summary."
+        },
+        "toneAndCadence": {
+          "type": "string",
+          "maxLength": 1500,
+          "description": "Tone, rhythm, phrasing, and stylistic instructions."
+        },
+        "sampleTexts": {
+          "type": "string",
+          "maxLength": 3000,
+          "description": "Direct pasted writing samples from the author."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "profileName",
+        "authorBio",
+        "toneAndCadence",
+        "sampleTexts",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WritingStyleSource": {
+      "title": "WritingStyleSource",
+      "description": "Uploaded past content document, text file, image, Google Doc, or webpage attached to a WritingStyleProfile.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user who owns this writing style source."
+        },
+        "styleProfileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent WritingStyleProfile document ID."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["pdf", "image", "google_doc", "website", "text"],
+          "description": "Origin type of the writing sample source."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Human-readable title of the sample article or file."
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Google Doc or Website URL, or empty string for uploaded files."
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 255,
+          "description": "Original filename for uploaded files, or empty string for links."
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "MIME type of the uploaded file."
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "File size in bytes."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Brief summary of the writing sample's tone and structure."
+        },
+        "extractedContent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 15000,
+          "description": "Full extracted writing sample text used for style mimicking."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "styleProfileId",
+        "sourceType",
+        "title",
+        "sourceUrl",
+        "fileName",
+        "mimeType",
+        "fileSizeBytes",
+        "summary",
+        "extractedContent",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -423,7 +563,19 @@
       "schema": {
         "$ref": "#/entities/BrandSource"
       },
-      "description": "Extracted knowledge sources (PDF, PNG, JPEG, Google Doc, Website) attached to a BrandProfile."
+      "description": "Extracted knowledge sources (PDF, PNG, JPEG, Google Doc, Website, Text) attached to a BrandProfile."
+    },
+    "/writingStyleProfiles/{profileId}": {
+      "schema": {
+        "$ref": "#/entities/WritingStyleProfile"
+      },
+      "description": "Dedicated Writing Style Profiles owned by individual users."
+    },
+    "/writingStyleSources/{sourceId}": {
+      "schema": {
+        "$ref": "#/entities/WritingStyleSource"
+      },
+      "description": "Past writing sample documents and links attached to a WritingStyleProfile."
     },
     "/generatedContents/{contentId}": {
       "schema": {

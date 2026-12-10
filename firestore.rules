@@ -39,6 +39,12 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/brandProfiles/$(profileId)).data.ownerId == request.auth.uid;
     }
 
+    function isWritingStyleProfileOwner(profileId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/writingStyleProfiles/$(profileId))
+        && get(/databases/$(database)/documents/writingStyleProfiles/$(profileId)).data.ownerId == request.auth.uid;
+    }
+
     function isGeneratedContentOwner(contentId) {
       return isSignedIn()
         && exists(/databases/$(database)/documents/generatedContents/$(contentId))
@@ -119,7 +125,71 @@ service cloud.firestore {
         && isValidId(data.brandProfileId)
         && data.brandProfileId == profileId
         && data.sourceType is string
-        && data.sourceType in ['pdf', 'image', 'google_doc', 'website']
+        && data.sourceType in ['pdf', 'image', 'google_doc', 'website', 'text']
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.sourceUrl is string
+        && data.sourceUrl.size() <= 2000
+        && data.fileName is string
+        && data.fileName.size() <= 255
+        && data.mimeType is string
+        && data.mimeType.size() <= 100
+        && data.fileSizeBytes is int
+        && data.fileSizeBytes >= 0
+        && data.fileSizeBytes <= 15728640
+        && data.summary is string
+        && data.summary.size() <= 1000
+        && data.extractedContent is string
+        && data.extractedContent.size() >= 1
+        && data.extractedContent.size() <= 15000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWritingStyleProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'profileName', 'authorBio', 'toneAndCadence',
+          'sampleTexts', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'profileName', 'authorBio', 'toneAndCadence',
+          'sampleTexts', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.profileName is string
+        && data.profileName.size() >= 1
+        && data.profileName.size() <= 120
+        && data.authorBio is string
+        && data.authorBio.size() <= 1000
+        && data.toneAndCadence is string
+        && data.toneAndCadence.size() <= 1500
+        && data.sampleTexts is string
+        && data.sampleTexts.size() <= 3000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWritingStyleSource(data) {
+      return data.keys().hasAll([
+          'ownerId', 'styleProfileId', 'sourceType', 'title', 'sourceUrl',
+          'fileName', 'mimeType', 'fileSizeBytes', 'summary', 'extractedContent',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'styleProfileId', 'sourceType', 'title', 'sourceUrl',
+          'fileName', 'mimeType', 'fileSizeBytes', 'summary', 'extractedContent',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.styleProfileId is string
+        && isValidId(data.styleProfileId)
+        && data.sourceType is string
+        && data.sourceType in ['pdf', 'image', 'google_doc', 'website', 'text']
         && data.title is string
         && data.title.size() >= 1
         && data.title.size() <= 200
@@ -276,7 +346,7 @@ service cloud.firestore {
         && isValidId(profileId)
         && existing().ownerId == request.auth.uid;
 
-      // Attached Brand Knowledge Sources (PDF, PNG, JPEG, Google Doc, Website)
+      // Attached Brand Knowledge Sources (PDF, PNG, JPEG, Google Doc, Website, Text)
       match /sources/{sourceId} {
         allow get: if isValidId(profileId)
           && isValidId(sourceId)
@@ -313,6 +383,58 @@ service cloud.firestore {
           && existing().ownerId == request.auth.uid
           && isBrandProfileOwner(profileId);
       }
+    }
+
+    // Dedicated Writing Style Profiles
+    match /writingStyleProfiles/{profileId} {
+      allow get: if isValidId(profileId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(profileId)
+        && isValidWritingStyleProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(profileId)
+        && existing().ownerId == request.auth.uid
+        && isValidWritingStyleProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'profileName', 'authorBio', 'toneAndCadence', 'sampleTexts', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser()
+        && isValidId(profileId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Attached Writing Style Sample Sources
+    match /writingStyleSources/{sourceId} {
+      allow get: if isValidId(sourceId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(sourceId)
+        && isValidWritingStyleSource(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isWritingStyleProfileOwner(incoming().styleProfileId);
+      allow update: if isVerifiedUser()
+        && isValidId(sourceId)
+        && existing().ownerId == request.auth.uid
+        && isValidWritingStyleSource(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().styleProfileId == existing().styleProfileId
+        && incoming().sourceType == existing().sourceType
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'summary', 'extractedContent', 'updatedAt'
+        ])
+        && isWritingStyleProfileOwner(existing().styleProfileId);
+      allow delete: if isVerifiedUser()
+        && isValidId(sourceId)
+        && existing().ownerId == request.auth.uid;
     }
 
     // Saved Generated Content Library

@@ -9,6 +9,7 @@ import {
   LogOut,
   Moon,
   PenTool,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import type { StudioTab } from '../types/studio';
@@ -25,6 +26,7 @@ interface HeaderProps {
   onToggleTheme: () => void;
   onOpenApiKeyModal: () => void;
   brandCount: number;
+  styleCount: number;
   calendarCount: number;
   libraryCount: number;
 }
@@ -40,6 +42,7 @@ export function Header({
   onToggleTheme,
   onOpenApiKeyModal,
   brandCount,
+  styleCount,
   calendarCount,
   libraryCount,
 }: HeaderProps) {
@@ -58,6 +61,13 @@ export function Header({
       mobileLabel: 'Brands',
       count: brandCount > 0 ? brandCount : undefined,
       icon: BookOpen,
+    },
+    {
+      id: 'style',
+      label: 'Writing Style',
+      mobileLabel: 'Style',
+      count: styleCount > 0 ? styleCount : undefined,
+      icon: Sparkles,
     },
     {
       id: 'calendar',
@@ -194,7 +204,7 @@ export function Header({
         aria-label="Mobile Navigation"
         className="md:hidden fixed bottom-2 left-3 right-3 z-40 pb-[env(safe-area-inset-bottom)] pointer-events-none"
       >
-        <div className="pointer-events-auto grid grid-cols-5 items-center h-14 px-1.5 rounded-2xl bg-white/90 dark:bg-[#18172B]/90 backdrop-blur-xl border border-zinc-200/90 dark:border-white/[0.12] shadow-[0_12px_32px_rgba(0,0,0,0.22)]">
+        <div className="pointer-events-auto grid grid-cols-6 items-center h-14 px-1.5 rounded-2xl bg-white/90 dark:bg-[#18172B]/90 backdrop-blur-xl border border-zinc-200/90 dark:border-white/[0.12] shadow-[0_12px_32px_rgba(0,0,0,0.22)]">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;

@@ -97,4 +97,20 @@ export const dirtyDozenPayloads = [
     payloadOverride: { length: 'mega_invalid', isFavorite: 'yes' },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    name: '13. Cross-Owner WritingStyleProfile Link on WritingStyleSource Create',
+    collection: 'writingStyleSources',
+    operation: 'create',
+    auth: { uid: 'user_a', email_verified: true },
+    payloadOverride: { ownerId: 'user_a', styleProfileId: 'user_b_style_profile', sourceType: 'text', title: 'Sample', extractedContent: 'Text' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '14. Identity Spoofing on WritingStyleProfile Create',
+    collection: 'writingStyleProfiles',
+    operation: 'create',
+    auth: { uid: 'user_a', email_verified: true },
+    payload: { ownerId: 'user_b', profileName: 'Spoofed Style' },
+    expected: 'PERMISSION_DENIED',
+  },
 ];

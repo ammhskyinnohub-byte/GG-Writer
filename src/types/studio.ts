@@ -1,6 +1,6 @@
 export type ContentLength = 'short' | 'medium' | 'long';
 
-export type BrandSourceType = 'pdf' | 'image' | 'google_doc' | 'website';
+export type BrandSourceType = 'pdf' | 'image' | 'google_doc' | 'website' | 'text';
 
 export const FIELD_LIMITS = {
   brandName: 120,
@@ -140,7 +140,40 @@ export interface CalendarPlanItem {
   notes: string;
 }
 
-export type StudioTab = 'home' | 'studio' | 'brands' | 'calendar' | 'library';
+export interface WritingStyleProfileInput {
+  profileName: string;
+  authorBio: string;
+  toneAndCadence: string;
+  sampleTexts: string;
+}
+
+export interface WritingStyleProfile extends WritingStyleProfileInput {
+  id: string;
+  ownerId: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface WritingStyleSourceInput {
+  sourceType: BrandSourceType;
+  title: string;
+  sourceUrl: string;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  summary: string;
+  extractedContent: string;
+}
+
+export interface WritingStyleSource extends WritingStyleSourceInput {
+  id: string;
+  ownerId: string;
+  styleProfileId: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type StudioTab = 'home' | 'studio' | 'brands' | 'style' | 'calendar' | 'library';
 
 export function formatBrandOptionLabel(name: string, maxLength = 32): string {
   const clean = (name || '').trim();

@@ -9,7 +9,6 @@ import {
   Check,
   Copy,
   Crown,
-  Database,
   Edit3,
   Eye,
   Feather,
@@ -28,7 +27,6 @@ import {
   Plus,
   Save,
   Share2,
-  Shuffle,
   Sliders,
   SlidersHorizontal,
   Smile,
@@ -46,6 +44,7 @@ import {
   WRITING_STYLE_OPTIONS,
 } from '../constants/writerOptions';
 import { postApiJson } from '../lib/api';
+import { GenerationLoadingCanvas } from './GenerationLoadingCanvas';
 import {
   formatBrandOptionLabel,
   type BrandProfile,
@@ -55,14 +54,21 @@ import {
   type DraftContentResult,
   type GeneratedContent,
   type TopicIdea,
+  type WritingStyleProfile,
+  type WritingStyleSource,
 } from '../types/studio';
 
 interface ContentStudioProps {
   brands: BrandProfile[];
   selectedBrandId: string;
   brandSources: BrandSource[];
+  styleProfiles: WritingStyleProfile[];
+  selectedStyleId: string;
+  styleSources: WritingStyleSource[];
   onSelectBrand: (id: string) => void;
+  onSelectStyle: (id: string) => void;
   onGoToBrands: () => void;
+  onGoToStyle: () => void;
   onSaveContent: (payload: {
     brandProfileId: string;
     brandNameSnapshot: string;
@@ -144,8 +150,13 @@ export function ContentStudio({
   brands,
   selectedBrandId,
   brandSources,
+  styleProfiles,
+  selectedStyleId,
+  styleSources,
   onSelectBrand,
+  onSelectStyle,
   onGoToBrands,
+  onGoToStyle,
   onSaveContent,
   loadedContent,
   onClearLoadedContent,
@@ -159,6 +170,10 @@ export function ContentStudio({
   const activeBrand = useMemo(
     () => brands.find((b) => b.id === selectedBrandId) || null,
     [brands, selectedBrandId]
+  );
+  const activeStyle = useMemo(
+    () => styleProfiles.find((p) => p.id === selectedStyleId) || null,
+    [styleProfiles, selectedStyleId]
   );
 
   const workspaceTopRef = useRef<HTMLDivElement | null>(null);
@@ -192,6 +207,19 @@ export function ContentStudio({
     null
   );
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+
+  const estimatedGenerationSec = useMemo(() => {
+    const base = length === 'short' ? 6 : length === 'long' ? 13 : 9;
+    const brandWeight = (activeBrand ? 2 : 0) + Math.min(4, brandSources.length);
+    const styleWeight = (activeStyle ? 2 : 0) + Math.min(5, styleSources.length);
+    const briefWeight = extraBrief.trim().length > 60 ? 1 : 0;
+    return Math.min(24, base + brandWeight + styleWeight + briefWeight);
+  }, [activeBrand, activeStyle, brandSources.length, extraBrief, length, styleSources.length]);
+
+  const estimatedRefineSec = useMemo(() => {
+    const base = length === 'long' ? 7 : 5;
+    return base + (activeStyle ? 1 : 0);
+  }, [activeStyle, length]);
 
   useEffect(() => {
     if (activeBrand?.defaultHashtags?.length && !loadedContent) {
@@ -283,6 +311,8 @@ export function ContentStudio({
         const data = await postApiJson<DraftContentResult>('/api/content/generate', {
           brandProfile: activeBrand,
           brandSources,
+          writingStyleProfile: activeStyle,
+          writingStyleSources: styleSources,
           platform,
           writingStyle,
           tone,
@@ -313,6 +343,7 @@ export function ContentStudio({
     },
     [
       activeBrand,
+      activeStyle,
       autoGenerateHashtags,
       brandSources,
       extraBrief,
@@ -320,6 +351,7 @@ export function ContentStudio({
       includeContactCta,
       length,
       platform,
+      styleSources,
       tone,
       topic,
       writingStyle,
@@ -356,6 +388,8 @@ export function ContentStudio({
       const data = await postApiJson<DraftContentResult>('/api/content/refine', {
         brandProfile: activeBrand,
         brandSources,
+        writingStyleProfile: activeStyle,
+        writingStyleSources: styleSources,
         currentDraft: draft,
         refineAction,
         customInstruction,
@@ -615,6 +649,46 @@ export function ContentStudio({
             )}
           </div>
 
+          {/* 2b. Writer Writing Style (Independent from Brand Data) */}
+          <div className="pb-4 border-b border-zinc-200/80 dark:border-white/[0.08] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="writerStyleSelect"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100"
+              >
+                <PenTool className="w-3.5 h-3.5 text-[#E2342D]" aria-hidden="true" />
+                <span>Writing Style Profile (ကိုယ်ပိုင်ရေးဟန်)</span>
+              </label>
+              <button
+                type="button"
+                onClick={onGoToStyle}
+                className="text-xs font-medium text-[#B83324] dark:text-[#FF7A73] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {styleProfiles.length > 0 ? 'စီမံမည်' : '+ Style ထည့်'}
+              </button>
+            </div>
+
+            <select
+              id="writerStyleSelect"
+              value={selectedStyleId}
+              onChange={(e) => onSelectStyle(e.target.value)}
+              className="w-full max-w-full truncate min-h-[44px] px-3.5 py-2 text-base sm:text-sm bg-[#F8F7F5] dark:bg-[#0D0C18] text-zinc-900 dark:text-zinc-100 border border-zinc-300 dark:border-white/[0.12] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#E2342D]/30 focus:border-[#E2342D]"
+            >
+              <option value="">Default AI Voice (သီးသန့် Style မရွေး)</option>
+              {styleProfiles.map((prof) => (
+                <option key={prof.id} value={prof.id}>
+                  {formatBrandOptionLabel(prof.profileName)}
+                </option>
+              ))}
+            </select>
+
+            {activeStyle && styleSources.length > 0 && (
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                Samples ({styleSources.length}): {styleSources.map((s) => s.title).join(' · ')}
+              </p>
+            )}
+          </div>
+
           {/* 3. Platform */}
           <div className="space-y-2">
             <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
@@ -850,15 +924,20 @@ export function ContentStudio({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void runGeneration()}
-            disabled={isGenerating}
-            className="w-full min-h-[50px] inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-[#FF564F] via-[#E2342D] to-[#C8231C] rounded-2xl shadow-[0_12px_28px_-6px_rgba(226,52,45,0.48)] hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
-          >
-            <Sparkles className="w-4 h-4" aria-hidden="true" />
-            <span>{isGenerating ? 'ရေးသားနေသည်...' : 'Generate · Content ရေးပေးပါ'}</span>
-          </button>
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => void runGeneration()}
+              disabled={isGenerating}
+              className="w-full min-h-[50px] inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-[#FF564F] via-[#E2342D] to-[#C8231C] rounded-2xl shadow-[0_12px_28px_-6px_rgba(226,52,45,0.48)] hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
+            >
+              <Sparkles className="w-4 h-4" aria-hidden="true" />
+              <span>{isGenerating ? 'ရေးသားနေသည်...' : 'Generate · Content ရေးပေးပါ'}</span>
+            </button>
+            <p className="text-center text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+              ခန့်မှန်းကြာချိန် ~ {Math.max(4, estimatedGenerationSec - 2)}–{estimatedGenerationSec + 3} စက္ကန့်
+            </p>
+          </div>
         </section>
 
         {/* RIGHT COLUMN: Sleek Nocturnal Output Canvas */}
@@ -920,64 +999,28 @@ export function ContentStudio({
                 )}
               </div>
 
-              <div className="p-5 sm:p-7 space-y-5">
-                <div className="flex items-start gap-3.5">
-                  <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-gradient-to-br from-[#FF564F] to-[#C8231C] text-white shadow-[0_4px_16px_rgba(226,52,45,0.45)] shrink-0 mt-0.5">
-                    <Sparkles className="w-4 h-4" aria-hidden="true" />
-                  </span>
-                  <h2 className="font-myanmar-serif text-lg sm:text-2xl font-semibold text-zinc-950 dark:text-white leading-[1.65] [text-wrap:balance]">
-                    Brand Data နှင့် စတိုင်အတိုင်း မြန်မာ Content များ ဖန်တီးပါ
-                  </h2>
-                </div>
-
-                <div className="grid grid-cols-3 gap-3 pt-4 border-t border-zinc-200/80 dark:border-white/[0.08] text-xs text-zinc-700 dark:text-zinc-300">
-                  <div className="flex items-center gap-2">
-                    <Database className="w-4 h-4 text-[#E2342D] shrink-0" aria-hidden="true" />
-                    <span className="font-medium truncate">Brand Data</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Feather className="w-4 h-4 text-[#E2342D] shrink-0" aria-hidden="true" />
-                    <span className="font-medium truncate">သဘာဝမြန်မာစာ</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Sliders className="w-4 h-4 text-[#E2342D] shrink-0" aria-hidden="true" />
-                    <span className="font-medium truncate">Refine &amp; Save</span>
-                  </div>
-                </div>
+              <div className="p-5 sm:p-7">
+                <h2 className="font-myanmar-serif text-lg sm:text-xl font-semibold text-zinc-950 dark:text-white leading-[1.65] [text-wrap:balance]">
+                  မြန်မာ Content များ ဖန်တီးပါ
+                </h2>
               </div>
             </div>
           ) : isGenerating ? (
-            <div className="bg-white dark:bg-[#141322] border border-zinc-200/90 dark:border-white/[0.09] rounded-2xl p-6 sm:p-8 space-y-5 animate-pulse shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:shadow-[0_18px_45px_-18px_rgba(0,0,0,0.65)]">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#FF564F]/50 to-[#C8231C]/50 shrink-0" />
-                <div className="h-5 bg-zinc-200 dark:bg-white/[0.1] rounded w-1/3" />
-              </div>
-              <div className="space-y-3">
-                <div className="h-4 bg-zinc-200 dark:bg-white/[0.08] rounded w-full" />
-                <div className="h-4 bg-zinc-200 dark:bg-white/[0.08] rounded w-11/12" />
-                <div className="h-4 bg-zinc-100 dark:bg-white/[0.05] rounded w-4/5" />
-              </div>
-              <div className="space-y-3 pt-4 border-t border-zinc-100 dark:border-white/[0.06]">
-                <div className="h-4 bg-zinc-200 dark:bg-white/[0.08] rounded w-full" />
-                <div className="h-4 bg-zinc-200 dark:bg-white/[0.08] rounded w-10/12" />
-              </div>
-            </div>
+            <GenerationLoadingCanvas
+              mode="generate"
+              estimatedSeconds={estimatedGenerationSec}
+            />
           ) : draft ? (
             <div className="bg-white dark:bg-[#141322] border border-zinc-200/90 dark:border-white/[0.09] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:shadow-[0_18px_45px_-18px_rgba(0,0,0,0.65)]">
               {/* Result Top Action Bar */}
               <div className="px-5 sm:px-6 py-4 border-b border-zinc-200/80 dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-[#F8F7F5]/80 dark:bg-[#19182B]">
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-gradient-to-br from-[#FF564F] to-[#C8231C] text-white shadow-[0_4px_14px_rgba(226,52,45,0.45)] shrink-0">
-                    <Sparkles className="w-4 h-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <h2 className="text-base font-semibold text-zinc-950 dark:text-white truncate">
-                      {draft.title}
-                    </h2>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums truncate">
-                      {activeBrand ? activeBrand.brandName : 'General'} · {platform} · {charCount} chars
-                    </p>
-                  </div>
+                <div className="min-w-0">
+                  <h2 className="text-base font-semibold text-zinc-950 dark:text-white truncate">
+                    {draft.title}
+                  </h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums truncate">
+                    {platform} · {charCount} chars
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 shrink-0 w-full sm:w-auto">
@@ -1035,13 +1078,16 @@ export function ContentStudio({
                 </div>
               </div>
 
-              {draft.writerNote && (
-                <div className="px-5 sm:px-6 py-2.5 bg-[#F8F7F5] dark:bg-[#0D0C18]/70 border-b border-zinc-200/80 dark:border-white/[0.07] text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                  {draft.writerNote}
-                </div>
+              {isRefining && (
+                <GenerationLoadingCanvas
+                  mode="refine"
+                  compact
+                  estimatedSeconds={estimatedRefineSec}
+                />
               )}
 
               {/* Content Canvas (Preview vs Edit) */}
+              <div className={isRefining ? 'opacity-55 pointer-events-none transition-opacity' : 'transition-opacity'}>
               {isEditingDraft ? (
                 <div className="p-5 sm:p-6 space-y-4">
                   <div>
@@ -1134,16 +1180,16 @@ export function ContentStudio({
                   )}
                 </div>
               )}
+              </div>
 
               {/* Compact Outlined Refinement Chips (matching Screenshot 2) */}
               <div className="px-5 sm:px-6 py-4 bg-[#F8F7F5] dark:bg-[#19182B] border-t border-zinc-200/80 dark:border-white/[0.08] space-y-3">
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { id: 'stronger_hook', label: 'Hook မိုက်အောင်', icon: Zap },
-                    { id: 'more_creative', label: 'Angle ပြောင်း', icon: Shuffle },
-                    { id: 'shorter', label: 'ပိုတိုအောင်', icon: Minimize2 },
+                    { id: 'stronger_hook', label: 'Hook ပြောင်း', icon: Zap },
+                    { id: 'shorter', label: 'ပိုတို', icon: Minimize2 },
                     { id: 'harder_sales', label: 'အရောင်းသွက်', icon: TrendingUp },
-                    { id: 'softer_warm', label: 'ပိုနွေးထွေး', icon: Heart },
+                    { id: 'softer_warm', label: 'နွေးထွေး', icon: Heart },
                   ].map((action) => {
                     const Icon = action.icon;
                     return (
